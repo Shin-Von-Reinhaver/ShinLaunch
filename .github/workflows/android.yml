@@ -1,0 +1,76 @@
+name: Android CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: android-actions/setup-android@v3
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Build dan unit test
+        id: build
+        env:
+          GOOGLE_WEB_CLIENT_ID: ${{ vars.GOOGLE_WEB_CLIENT_ID }}
+        run: |
+          set +e
+          ./gradlew --console=plain --no-daemon testDebugUnitTest assembleDebug > build.log 2>&1
+          echo "$?" > exit.code
+          tail -n 60 build.log
+          exit 0
+
+      - name: Ringkasan error
+        run: |
+          {
+            echo "exit_code=$(cat exit.code)"
+            echo "commit=$GITHUB_SHA"
+            echo "---- ERRORS ----"
+            grep -nE "^e: |error:|FAILED|What went wrong|BUILD (SUCCESSFUL|FAILED)|tests completed" build.log | head -300
+          } > summary.txt
+          cat summary.txt | head -80
+
+      - name: Unggah APK dan log
+        uses: actions/upload-artifact@v4
+        with:
+          name: shinlaunch-debug
+          path: |
+            app/build/outputs/apk/debug/*.apk
+            build.log
+            summary.txt
+          if-no-files-found: warn
+
+      - name: Terbitkan log ke branch ci-logs
+        if: always() && github.event_name != 'pull_request'
+        run: |
+          mkdir -p /tmp/logs
+          cp build.log summary.txt exit.code /tmp/logs/ 2>/dev/null || true
+          mkdir -p /tmp/logs/test-results
+          cp -r app/build/test-results/testDebugUnitTest/*.xml /tmp/logs/test-results/ 2>/dev/null || true
+          git config user.name "ci-bot"
+          git config user.email "ci-bot@users.noreply.github.com"
+          git checkout --orphan ci-logs-tmp
+          git rm -rf . -q
+          cp -r /tmp/logs/* .
+          git add -A
+          git commit -q -m "CI log untuk $GITHUB_SHA"
+          git push -f origin HEAD:refs/heads/ci-logs
+
+      - name: Gagal bila build gagal
+        run: test "$(cat exit.code)" = "0"
