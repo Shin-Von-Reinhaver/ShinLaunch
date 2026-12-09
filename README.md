@@ -15,10 +15,11 @@ ShinLaunch **tidak berafiliasi** dengan Microsoft maupun Nova Launcher; tidak ad
 
 ## Arsitektur
 ```
-domain/    Logika murni tanpa Android: LayoutOps (grid/folder/dock), GridMath, PanelCards, TaskOps, SettingsCodec,
+domain/    Logika murni tanpa Android: LayoutOps (grid/folder/dock/widget berspan), BadgeMath, WidgetSuggest, GridMath, PanelCards, TaskOps, SettingsCodec,
            BackupCodec, AgendaMath (zona waktu/DST), SearchLogic, TimeFormat, antarmuka Account/Sync
 data/      DataStore (pengaturan), file JSON atomik (layout, tugas, widget)
-platform/  AppRepository (LauncherApps), UsageRepository, CalendarRepository, ContactsRepository, WidgetController, LockController
+platform/  AppRepository (LauncherApps), UsageRepository, CalendarRepository, ContactsRepository, WidgetController, LockController,
+           NotificationBadgeService (badge), ShinAccessibilityService (panel notifikasi/kunci layar)
 ui/        Compose: HomeScreen (pager + drag-drop), DrawerScreen, SearchScreen, PanelScreen (kartu), SettingsScreens
 LauncherViewModel  satu state holder; MainActivity  izin, widget, file picker
 ```
@@ -28,27 +29,38 @@ Sudah ditulis (belum diverifikasi di perangkat): activity HOME+LAUNCHER, beberap
 drag-and-drop (pindah, buat folder, geser halaman di tepi), menu tekan-lama, layout tersimpan (JSON), pengaturan grid/ikon/margin/folder,
 app drawer (cari, urut nama/penggunaan, tab, sembunyikan), pencarian global (aplikasi, kontak, pengaturan sistem, URL),
 tema (terang/gelap/sistem, warna dinamis Android 12+, aksen, opasitas, sudut, preset, reset), gestur (atas/bawah/kiri/ketuk dua kali),
-animasi + Reduce Motion, panel dengan kartu (sapaan, agenda, tugas lokal, waktu layar, sering digunakan, aplikasi pilihan, aktivitas baru, widget)
-yang bisa diurut/disembunyikan, backup/restore file dengan validasi + konfirmasi, reset.
+animasi + Reduce Motion, backup/restore file dengan validasi + konfirmasi, reset.
 
-## Belum ada / dibatasi (dan alasannya)
+- **Widget di grid Home**: tekan lama area kosong > Tambah widget. Ukuran awal dihitung dari ukuran minimum widget; tombol ⋮ di pojok widget:
+  ketuk = menu (ubah ukuran / hapus), tekan lama lalu geser = pindahkan. Widget juga bisa ditaruh di panel.
+- **Cuaca lewat widget**: kartu Cuaca di panel menampung satu widget dari aplikasi cuaca pilihan Anda (widget bernuansa cuaca disarankan di atas daftar).
+  ShinLaunch tidak memanggil API cuaca dan tidak meminta lokasi; kustomisasi tampilan dilakukan oleh widget/aplikasi cuaca itu sendiri.
+- **Badge notifikasi** (titik atau angka, atau mati): memakai Akses Notifikasi resmi (`NotificationListenerService`). Hanya jumlah per aplikasi yang dihitung;
+  judul/isi notifikasi tidak dibaca. Notifikasi berjalan (mis. musik) tidak dihitung; ringkasan grup tidak dihitung ganda.
+- **Panel notifikasi, pengaturan cepat, kunci layar lewat gestur**: memakai layanan Aksesibilitas minimal (`performGlobalAction`; tanpa event, tanpa membaca isi layar).
+  Kunci layar juga bisa lewat Device Admin (force-lock).
+- **Panel** dengan kartu yang bisa diurut/disembunyikan: sapaan, cuaca (widget), agenda, tugas lokal, waktu layar, sering digunakan, aplikasi pilihan, aktivitas baru, widget.
+- **Izin dan akses**: satu layar yang menampilkan status semua akses dan tombol untuk mengaktifkannya; pada pemakaian pertama ada dialog penjelasan yang bisa dilewati.
+
+Akses khusus (Akses Notifikasi, Aksesibilitas, Usage Access, Device Admin) hanya bisa diaktifkan pengguna lewat layar pengaturan Android; aplikasi tidak bisa mengaktifkannya sendiri.
+Izin runtime (Kalender, Kontak) diminta saat pengguna menekan tombol izin di kartu/pencarian terkait. Catatan: Google Play membatasi pemakaian layanan Aksesibilitas
+untuk selain keperluan aksesibilitas; ini relevan hanya jika aplikasi dipublikasikan di sana.
+
+## Belum ada / dibatasi
 | Hal | Alasan |
 |---|---|
-| Login Google & sinkronisasi | Butuh proyek Google Cloud/Firebase + backend. Hanya ada antarmuka `AuthRepository`/`SyncRepository` dan implementasi lokal; UI jujur menampilkan "mode lokal". |
-| Kartu cuaca | Butuh provider/API cuaca + izin lokasi. Sengaja tidak dibuat daripada menampilkan data palsu. |
-| Panel notifikasi / mematikan layar lewat gestur | Tidak ada API resmi untuk launcher; satu-satunya jalan adalah API tersembunyi atau Accessibility Service (dilarang spesifikasi). Kunci layar tersedia via Device Admin (force-lock). |
-| Badge notifikasi | Butuh Notification Access (NotificationListenerService); belum diimplementasikan. |
+| Login Google & sinkronisasi | Butuh proyek Google Cloud/Firebase + backend. Hanya ada antarmuka `AuthRepository`/`SyncRepository` dan implementasi lokal; UI menampilkan "mode lokal". |
 | Icon pack | Belum diimplementasikan (bentuk ikon/mask sudah ada). |
-| Widget di grid Home | Saat ini hanya di kartu Widget pada panel. |
+| Widget ikut backup | Tidak: ID widget khusus perangkat. Setelah restore, widget perlu ditambahkan ulang. |
 | Wallpaper dari galeri | Memakai pemilih wallpaper resmi Android (Tekan lama > Ganti wallpaper). |
 | "Salin fitur 100%" | Tidak dilakukan untuk kode/aset/desain Nova & Microsoft Launcher (hak cipta/merek); fungsi setara dibangun dengan implementasi dan desain sendiri. |
 
-Izin runtime (Kalender, Kontak) diminta hanya saat pengguna menekan tombol izin di kartu/pencarian terkait, dengan penjelasan
-singkat lebih dulu. Usage Access adalah izin khusus sistem (dibuka lewat layar pengaturan Android). Sebagian OEM membatasi launcher/widget pihak ketiga.
+Sebagian OEM membatasi launcher, widget, atau layanan latar belakang pihak ketiga (mis. mematikan Notification Listener); beberapa perangkat perlu
+mengecualikan ShinLaunch dari penghemat baterai agar badge tetap akurat.
 
 ## Pengujian
 `./gradlew testDebugUnitTest` menjalankan tes di `app/src/test`. Logika murni di `domain/` (kecuali `BackupCodec`, yang butuh runtime kotlinx.serialization)
-sudah dijalankan secara terpisah dengan kompiler Kotlin 2.0.20: 35 tes lolos. Belum ada UI test; build Gradle dan aplikasi belum dijalankan.
+sudah dijalankan secara terpisah dengan kompiler Kotlin 2.0.20: 48 tes lolos (termasuk widget berspan di grid, badge, dan saran widget cuaca). Belum ada UI test; build Gradle dan aplikasi belum dijalankan.
 
 ## Konfigurasi Google (nanti)
 1. Buat proyek Firebase/Google Cloud, daftarkan `id.shinlaunch` + SHA-1.

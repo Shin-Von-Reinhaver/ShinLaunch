@@ -21,6 +21,9 @@ fun LauncherRoot(vm: LauncherViewModel, host: HostActions) {
     val overlay by vm.overlay.collectAsStateWithLifecycle()
     val screen by vm.screen.collectAsStateWithLifecycle()
     val pending by vm.pendingRestore.collectAsStateWithLifecycle()
+    val badges by vm.badges.collectAsStateWithLifecycle()
+    val showPrompt by vm.showAccessPrompt.collectAsStateWithLifecycle()
+    val access by vm.access.collectAsStateWithLifecycle()
     val style = LocalShin.current
     val snackbar = remember { SnackbarHostState() }
 
@@ -38,12 +41,39 @@ fun LauncherRoot(vm: LauncherViewModel, host: HostActions) {
     val enterFade: EnterTransition = if (style.reduceMotion) EnterTransition.None else fadeIn(tween(style.ms(250)))
     val exitFade: ExitTransition = if (style.reduceMotion) ExitTransition.None else fadeOut(tween(style.ms(200)))
 
-    Box(Modifier.fillMaxSize()) {
-        HomeScreen(vm, host)
-        AnimatedVisibility(overlay == Overlay.DRAWER, enter = enterUp, exit = exitDown) { DrawerScreen(vm, host) }
-        AnimatedVisibility(overlay == Overlay.SEARCH, enter = enterFade, exit = exitFade) { SearchScreen(vm, host) }
-        AnimatedVisibility(screen != null, enter = enterFade, exit = exitFade) { SettingsHost(vm, host) }
-        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.systemBars).padding(bottom = 8.dp))
+    CompositionLocalProvider(LocalBadges provides badges) {
+        Box(Modifier.fillMaxSize()) {
+            HomeScreen(vm, host)
+            AnimatedVisibility(overlay == Overlay.DRAWER, enter = enterUp, exit = exitDown) { DrawerScreen(vm, host) }
+            AnimatedVisibility(overlay == Overlay.SEARCH, enter = enterFade, exit = exitFade) { SearchScreen(vm, host) }
+            AnimatedVisibility(screen != null, enter = enterFade, exit = exitFade) { SettingsHost(vm, host) }
+            SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.systemBars).padding(bottom = 8.dp))
+        }
+    }
+
+    if (showPrompt) {
+        AlertDialog(
+            onDismissRequest = { vm.dismissAccessPrompt() },
+            title = { Text("Aktifkan fitur tambahan?") },
+            text = {
+                Column {
+                    Text("ShinLaunch tetap berfungsi tanpa ini. Akses diaktifkan lewat layar pengaturan Android dan bisa dicabut kapan saja. Anda juga bisa mengaturnya nanti di Pengaturan > Izin dan akses.")
+                    Spacer(Modifier.height(12.dp))
+                    if (!access.notifications) {
+                        Text("Badge notifikasi", style = MaterialTheme.typography.titleSmall)
+                        Text("Akses Notifikasi dipakai hanya untuk menghitung jumlah notifikasi per aplikasi. Judul dan isi tidak dibaca.", style = MaterialTheme.typography.bodySmall)
+                        TextButton({ vm.openNotificationAccessSettings() }) { Text("Aktifkan Akses Notifikasi") }
+                    }
+                    if (!access.accessibility) {
+                        Text("Panel notifikasi dan kunci layar lewat gestur", style = MaterialTheme.typography.titleSmall)
+                        Text("Layanan Aksesibilitas minimal: hanya menjalankan tindakan global saat Anda melakukan gestur; tidak membaca isi layar.", style = MaterialTheme.typography.bodySmall)
+                        TextButton({ vm.openAccessibilitySettings() }) { Text("Aktifkan Aksesibilitas") }
+                    }
+                    if (access.notifications && access.accessibility) Text("Semua akses sudah aktif.")
+                }
+            },
+            confirmButton = { TextButton({ vm.dismissAccessPrompt() }) { Text("Selesai") } },
+        )
     }
 
     pending?.let { b ->

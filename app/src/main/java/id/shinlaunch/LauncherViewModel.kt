@@ -18,7 +18,7 @@ import kotlinx.coroutines.launch
 
 enum class Overlay { NONE, DRAWER, SEARCH }
 
-enum class SettingsScreen { ROOT, GRID, THEME, GESTURES, DRAWER, PANEL, ANIMATION, BACKUP, ABOUT }
+enum class SettingsScreen { ROOT, GRID, THEME, GESTURES, DRAWER, PANEL, ANIMATION, PERMISSIONS, BACKUP, ABOUT }
 
 sealed interface UiEvent {
     data object GoHome : UiEvent
@@ -33,6 +33,16 @@ sealed interface CardState<out T> {
     data object NoPermission : CardState<Nothing>
     data class Failed(val message: String) : CardState<Nothing>
 }
+
+/** Status izin dan akses khusus; diperbarui setiap aplikasi kembali ke layar. */
+data class AccessStatus(
+    val notifications: Boolean = false,
+    val accessibility: Boolean = false,
+    val deviceAdmin: Boolean = false,
+    val usage: Boolean = false,
+    val calendar: Boolean = false,
+    val contacts: Boolean = false,
+)
 
 data class ScreenTime(val totalMillis: Long, val top: List<UsageEntry>)
 
@@ -92,6 +102,16 @@ class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
     private val _usageRank = MutableStateFlow<Map<String, Long>>(emptyMap())
     val usageRank: StateFlow<Map<String, Long>> = _usageRank
 
+    // Badge notifikasi dan status akses
+    val badges: StateFlow<Map<String, Int>> = BadgeStore.counts
+    private val _access = MutableStateFlow(AccessStatus())
+    val access: StateFlow<AccessStatus> = _access
+    private val _showAccessPrompt = MutableStateFlow(false)
+    val showAccessPrompt: StateFlow<Boolean> = _showAccessPrompt
+
+    /** Halaman Home yang sedang tampil (0 = pertama); dipakai saat menaruh widget baru. */
+    @Volatile var currentHomePage: Int = 0
+
     // Pencarian
     val searchQuery = MutableStateFlow("")
     private val _results = MutableStateFlow(SearchResults())
@@ -110,6 +130,11 @@ class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
             refreshApps()
             _loaded.value = true
             refreshPanel()
+            refreshAccess()
+            val a = _access.value
+            if (!prefs.getBoolean("access_prompted", false) && (!a.notifications || !a.accessibility)) {
+                _showAccessPrompt.value = true
+            }
         }
         appRepo.startListening { viewModelScope.launch { refreshApps() } }
     }
@@ -172,7 +197,33 @@ class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
     private fun mutateLayout(t: (HomeLayout) -> HomeLayout) = setLayout(t(_layout.value))
 
     fun moveItem(id: String, page: Int, row: Int, col: Int) = mutateLayout { LayoutOps.move(it, id, page, row, col, gridSpec()) }
-    fun removeItem(id: String) = mutateLayout { LayoutOps.trimPages(LayoutOps.remove(it, id)) }
+    fun removeItem(id: String) {
+        _layout.value.items.firstOrNull { it.id == id && it.type == ItemType.WIDGET }?.let { widgetController.deleteId(it.appWidgetId) }
+        mutateLayout { LayoutOps.trimPages(LayoutOps.remove(it, id)) }
+    }
+
+    fun resizeHomeWidget(id: String, spanCols: Int, spanRows: Int) {
+        val before = _layout.value
+        mutateLayout { LayoutOps.resizeWidget(it, id, spanCols, spanRows, gridSpec()) }
+        val after = _layout.value.items.firstOrNull { it.id == id }
+        if (_layout.value == before && after != null && (after.spanCols != spanCols || after.spanRows != spanRows)) {
+            emit("Tidak ada ruang untuk ukuran itu di halaman ini")
+        }
+    }
+
+    /** Widget baru di grid Home: ukuran awal dihitung dari ukuran minimum widget dan perkiraan ukuran sel. */
+    fun addHomeWidget(appWidgetId: Int, provider: String, minWidthPx: Int, minHeightPx: Int) {
+        val dm = app.resources.displayMetrics
+        val d = dm.density
+        val s = settings.value
+        val cellW = (dm.widthPixels / d - s.marginStartDp - s.marginEndDp) / s.cols
+        val dockArea = s.iconSizeDp + (if (s.showLabels) 20 else 0) + 40
+        val cellH = (dm.heightPixels / d - 72f - s.marginTopDp - s.marginBottomDp - dockArea) / s.rows
+        val sc = GridMath.spanFor(minWidthPx / d, cellW)
+        val sr = GridMath.spanFor(minHeightPx / d, cellH)
+        mutateLayout { LayoutOps.addWidget(it, appWidgetId, provider, sc, sr, gridSpec(), preferredPage = currentHomePage) }
+        emit("Widget ditambahkan ke Home. Ubah ukuran lewat tombol ⋮ di widget.")
+    }
     fun renameFolder(id: String, name: String) = mutateLayout { LayoutOps.renameFolder(it, id, name) }
     fun removeFromFolder(folderId: String, component: String) = mutateLayout { LayoutOps.removeFromFolder(it, folderId, component, gridSpec()) }
     fun addToHome(component: String) = mutateLayout { LayoutOps.addApp(it, component, gridSpec()) }
@@ -220,6 +271,44 @@ class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
         }
     }
 
+    // ---------- Akses khusus ----------
+
+    fun refreshAccess() {
+        _access.value = AccessStatus(
+            notifications = BadgeStore.isAccessGranted(app),
+            accessibility = ShinAccessibilityService.isEnabled(app),
+            deviceAdmin = LockController.isEnabled(app),
+            usage = usageRepo.hasAccess(),
+            calendar = calendarRepo.hasPermission(),
+            contacts = contactsRepo.hasPermission(),
+        )
+        NotificationBadgeService.requestRebindIfGranted(app)
+    }
+
+    fun dismissAccessPrompt() {
+        prefs.edit().putBoolean("access_prompted", true).apply()
+        _showAccessPrompt.value = false
+    }
+
+    fun openSystemSettings(action: String) {
+        runCatching { app.startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            .onFailure { emit("Pengaturan tidak dapat dibuka di perangkat ini") }
+    }
+
+    fun openNotificationAccessSettings() = openSystemSettings(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
+    fun openAccessibilitySettings() = openSystemSettings(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+
+    /** Menjalankan tindakan global lewat layanan aksesibilitas; bila belum aktif, jelaskan dan buka pengaturannya. */
+    private fun globalAction(run: () -> Boolean) {
+        if (run()) return
+        if (!ShinAccessibilityService.isEnabled(app)) {
+            emit("Aktifkan layanan Aksesibilitas ShinLaunch agar gestur ini berfungsi")
+            openAccessibilitySettings()
+        } else {
+            emit("Layanan sedang menyambung, coba lagi sebentar lagi")
+        }
+    }
+
     // ---------- Overlay & navigasi ----------
 
     fun openDrawer() { _overlay.value = Overlay.DRAWER }
@@ -245,6 +334,8 @@ class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
             GestureKind.OPEN_SETTINGS -> openSettings()
             GestureKind.OPEN_PANEL -> _events.tryEmit(UiEvent.GoPanel)
             GestureKind.LOCK_SCREEN -> if (!LockController.lockOrRequest(app)) emit("Aktifkan admin perangkat untuk mengunci layar")
+            GestureKind.OPEN_NOTIFICATIONS -> globalAction { ShinAccessibilityService.openNotifications() }
+            GestureKind.OPEN_QUICK_SETTINGS -> globalAction { ShinAccessibilityService.openQuickSettings() }
             GestureKind.OPEN_APP -> a.arg?.let { if (!appRepo.launch(it)) emit("Aplikasi tidak dapat dibuka") }
         }
     }
@@ -361,20 +452,28 @@ class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
             var l = b.layout
             val referenced = l.items.flatMap { listOfNotNull(it.component) + it.children }.distinct()
             for (gone in referenced.filter { it !in keys }) l = LayoutOps.removeComponent(l, gone)
-            l = LayoutOps.trimPages(LayoutOps.fit(l, gridSpec(s)))
+            l = LayoutOps.trimPages(LayoutOps.fit(LayoutOps.withoutWidgets(l), gridSpec(s)))
             _layout.value = l
             stores.layout.write(l)
             _tasks.value = b.tasks
             stores.tasks.write(b.tasks)
             prefs.edit().putBoolean("seeded", true).apply()
-            emit("Backup berhasil dipulihkan")
+            emit("Backup dipulihkan. Widget tidak ikut dipulihkan; tambahkan ulang bila perlu.")
         }
     }
 
     // ---------- Widget ----------
 
-    fun addWidgetEntry(id: Int, provider: String) {
-        val new = _widgets.value + WidgetEntry(id, provider)
+    fun addWidgetEntry(id: Int, provider: String, slot: String = "PANEL") {
+        val new = _widgets.value + WidgetEntry(id, provider, slot = slot)
+        _widgets.value = new
+        viewModelScope.launch { stores.widgets.write(new) }
+    }
+
+    /** Kartu Cuaca hanya menampung satu widget; yang lama diganti. */
+    fun setWeatherWidget(id: Int, provider: String) {
+        _widgets.value.filter { it.slot == "WEATHER" }.forEach { widgetController.deleteId(it.appWidgetId) }
+        val new = _widgets.value.filterNot { it.slot == "WEATHER" } + WidgetEntry(id, provider, heightDp = 180, slot = "WEATHER")
         _widgets.value = new
         viewModelScope.launch { stores.widgets.write(new) }
     }

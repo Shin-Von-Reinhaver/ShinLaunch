@@ -45,6 +45,7 @@ fun SettingsHost(vm: LauncherViewModel, host: HostActions) {
         SettingsScreen.DRAWER -> "App drawer"
         SettingsScreen.PANEL -> "Panel"
         SettingsScreen.ANIMATION -> "Animasi"
+        SettingsScreen.PERMISSIONS -> "Izin dan akses"
         SettingsScreen.BACKUP -> "Backup dan reset"
         SettingsScreen.ABOUT -> "Tentang dan batasan"
     }
@@ -69,6 +70,7 @@ fun SettingsHost(vm: LauncherViewModel, host: HostActions) {
                 SettingsScreen.DRAWER -> DrawerSettings(vm)
                 SettingsScreen.PANEL -> PanelSettings(vm)
                 SettingsScreen.ANIMATION -> AnimationSettings(vm)
+                SettingsScreen.PERMISSIONS -> PermissionSettings(vm, host)
                 SettingsScreen.BACKUP -> BackupSettings(vm, host)
                 SettingsScreen.ABOUT -> AboutSettings(vm, host)
             }
@@ -163,6 +165,7 @@ private fun RootSettings(vm: LauncherViewModel) {
     NavRow("App drawer", "Pengurutan, kolom, aplikasi tersembunyi") { vm.openSettings(SettingsScreen.DRAWER) }
     NavRow("Panel", "Urutan dan visibilitas kartu, nama tampilan, agenda") { vm.openSettings(SettingsScreen.PANEL) }
     NavRow("Animasi", "Kecepatan dan Reduce Motion") { vm.openSettings(SettingsScreen.ANIMATION) }
+    NavRow("Izin dan akses", "Notifikasi (badge), aksesibilitas (panel notifikasi), kalender, kontak") { vm.openSettings(SettingsScreen.PERMISSIONS) }
     NavRow("Backup dan reset", "Ekspor/impor file, kembalikan ke bawaan") { vm.openSettings(SettingsScreen.BACKUP) }
     NavRow("Tentang dan batasan", "Izin, fitur yang dibatasi Android") { vm.openSettings(SettingsScreen.ABOUT) }
 }
@@ -180,6 +183,8 @@ private fun GridSettings(vm: LauncherViewModel) {
     SliderRow("Ukuran font label", s.labelSizeSp.toFloat(), 8f..16f, " sp") { v -> vm.updateSettings { it.copy(labelSizeSp = v.roundToInt()) } }
     SliderRow("Jarak antar ikon", s.iconSpacingDp.toFloat(), 0f..24f, " dp") { v -> vm.updateSettings { it.copy(iconSpacingDp = v.roundToInt()) } }
     ChoiceRow("Bentuk ikon", listOf("Lingkaran" to IconShape.CIRCLE, "Squircle" to IconShape.SQUIRCLE, "Membulat" to IconShape.ROUNDED, "Persegi" to IconShape.SQUARE), s.iconShape) { v -> vm.updateSettings { it.copy(iconShape = v) } }
+    ChoiceRow("Badge notifikasi", listOf("Mati" to BadgeMode.OFF, "Titik" to BadgeMode.DOT, "Angka" to BadgeMode.COUNT), s.badgeMode) { v -> vm.updateSettings { it.copy(badgeMode = v) } }
+    Text("Badge butuh Akses Notifikasi (Pengaturan > Izin dan akses).", Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.bodySmall)
     Header("Margin Home")
     SliderRow("Kiri", s.marginStartDp.toFloat(), 0f..48f, " dp") { v -> vm.updateSettings { it.copy(marginStartDp = v.roundToInt()) } }
     SliderRow("Kanan", s.marginEndDp.toFloat(), 0f..48f, " dp") { v -> vm.updateSettings { it.copy(marginEndDp = v.roundToInt()) } }
@@ -228,7 +233,8 @@ private fun GestureSettings(vm: LauncherViewModel) {
     var pickAppFor by remember { mutableStateOf<GestureSlot?>(null) }
     val kinds = listOf(
         "Tidak ada" to GestureKind.NONE, "Pencarian" to GestureKind.OPEN_SEARCH, "App drawer" to GestureKind.OPEN_DRAWER,
-        "Pengaturan" to GestureKind.OPEN_SETTINGS, "Panel" to GestureKind.OPEN_PANEL, "Kunci layar" to GestureKind.LOCK_SCREEN, "Buka aplikasi" to GestureKind.OPEN_APP,
+        "Pengaturan" to GestureKind.OPEN_SETTINGS, "Panel" to GestureKind.OPEN_PANEL, "Kunci layar" to GestureKind.LOCK_SCREEN,
+        "Panel notifikasi" to GestureKind.OPEN_NOTIFICATIONS, "Pengaturan cepat" to GestureKind.OPEN_QUICK_SETTINGS, "Buka aplikasi" to GestureKind.OPEN_APP,
     )
     val slots = listOf(
         GestureSlot.SWIPE_UP to "Geser ke atas", GestureSlot.SWIPE_DOWN to "Geser ke bawah",
@@ -246,17 +252,15 @@ private fun GestureSettings(vm: LauncherViewModel) {
         }
     }
     Text("Geser kiri-ke-kanan dari halaman Home pertama selalu membuka panel.", Modifier.padding(16.dp), style = MaterialTheme.typography.bodySmall)
-    Header("Kunci layar")
-    val enabled = remember { mutableStateOf(LockController.isEnabled(ctx)) }
+    Header("Akses yang dibutuhkan gestur")
+    val acc by vm.access.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { vm.refreshAccess() }
     Text(
-        "Gestur Kunci layar memakai Device Admin resmi dengan satu kebijakan (force-lock). Status: ${if (enabled.value) "aktif" else "belum aktif"}. Jika aktif, aplikasi tidak dapat dicopot sebelum hak admin dicabut.",
+        "Panel notifikasi, pengaturan cepat, dan kunci layar (Android 9+) dijalankan lewat layanan Aksesibilitas ShinLaunch yang minimal: tidak membaca isi layar dan tidak merekam apa pun. " +
+            "Kunci layar juga bisa memakai admin perangkat. Status: aksesibilitas ${if (acc.accessibility) "aktif" else "belum aktif"}, admin perangkat ${if (acc.deviceAdmin) "aktif" else "belum aktif"}.",
         Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.bodySmall,
     )
-    Row(Modifier.padding(horizontal = 8.dp)) {
-        if (!enabled.value) TextButton({ LockController.lockOrRequest(ctx); enabled.value = LockController.isEnabled(ctx) }) { Text("Aktifkan admin perangkat") }
-        else TextButton({ LockController.disable(ctx); enabled.value = LockController.isEnabled(ctx) }) { Text("Cabut hak admin") }
-    }
-    Text("Membuka panel notifikasi dan mematikan layar tidak tersedia: Android tidak menyediakan API resmi untuk launcher.", Modifier.padding(16.dp), style = MaterialTheme.typography.bodySmall)
+    TextButton({ vm.openSettings(SettingsScreen.PERMISSIONS) }, Modifier.padding(horizontal = 8.dp)) { Text("Kelola izin dan akses") }
 
     pickAppFor?.let { slot ->
         AlertDialog(
@@ -357,11 +361,52 @@ private fun AboutSettings(vm: LauncherViewModel, host: HostActions) {
     NavRow("Akses penggunaan", "Diperlukan kartu Waktu layar dan Sering digunakan") { host.startIntent(vm.usageRepo.accessSettingsIntent()) }
     Header("Batasan Android")
     listOf(
-        "Panel notifikasi dan mematikan layar tidak dapat dikendalikan launcher tanpa API tersembunyi/aksesibilitas, jadi tidak disediakan.",
-        "Badge notifikasi dan icon pack belum diimplementasikan (badge butuh Notification Access).",
-        "Widget hanya ditampilkan di kartu Widget pada panel, belum di grid Home.",
+        "Panel notifikasi, pengaturan cepat, dan kunci layar lewat gestur memakai layanan Aksesibilitas minimal (satu-satunya jalur resmi untuk launcher). Layanan ini harus Anda aktifkan sendiri di pengaturan sistem.",
+        "Badge notifikasi memakai Akses Notifikasi resmi; hanya jumlah per aplikasi yang dihitung. Notifikasi berjalan (mis. musik) tidak dihitung.",
+        "Cuaca ditampilkan lewat widget dari aplikasi cuaca pilihan Anda; ShinLaunch tidak memanggil API cuaca.",
+        "Widget bisa ditaruh di grid Home dan di panel. Widget tidak ikut backup karena ID widget khusus perangkat.",
+        "Icon pack belum diimplementasikan.",
         "Login Google dan sinkronisasi belum tersedia: butuh konfigurasi Google/Firebase dan backend.",
-        "Cuaca belum tersedia: butuh API cuaca dan izin lokasi.",
-        "Sebagian produsen perangkat (OEM) membatasi launcher atau widget pihak ketiga.",
+        "Sebagian produsen perangkat (OEM) membatasi launcher, widget, atau layanan latar belakang pihak ketiga.",
     ).forEach { Text("• $it", Modifier.padding(horizontal = 16.dp, vertical = 4.dp), style = MaterialTheme.typography.bodyMedium) }
+}
+
+@Composable
+private fun AccessRow(title: String, description: String, granted: Boolean, actionLabel: String, onAction: () -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+            Text(if (granted) "Aktif" else "Belum aktif", style = MaterialTheme.typography.labelLarge, color = if (granted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Text(description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        TextButton(onAction) { Text(actionLabel) }
+    }
+}
+
+@Composable
+private fun PermissionSettings(vm: LauncherViewModel, host: HostActions) {
+    val a by vm.access.collectAsStateWithLifecycle()
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    LaunchedEffect(Unit) { vm.refreshAccess() }
+    Text("Semua akses bersifat opsional; launcher tetap berfungsi tanpanya. Anda dapat mencabutnya kapan saja di pengaturan sistem. Beberapa akses dibuka lewat layar pengaturan Android, karena sistem tidak mengizinkan aplikasi mengaktifkannya sendiri.", Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium)
+    Header("Akses khusus sistem")
+    AccessRow(
+        "Akses Notifikasi", "Untuk badge jumlah notifikasi di ikon. Hanya menghitung notifikasi per aplikasi; judul dan isi tidak dibaca atau disimpan.",
+        a.notifications, if (a.notifications) "Kelola" else "Buka pengaturan Akses Notifikasi",
+    ) { vm.openNotificationAccessSettings() }
+    AccessRow(
+        "Layanan Aksesibilitas ShinLaunch", "Hanya untuk gestur: buka panel notifikasi, pengaturan cepat, dan kunci layar (Android 9+). Tidak membaca isi layar dan tidak merekam apa pun.",
+        a.accessibility, if (a.accessibility) "Kelola" else "Buka pengaturan Aksesibilitas",
+    ) { vm.openAccessibilitySettings() }
+    AccessRow(
+        "Admin perangkat (kunci layar)", "Alternatif untuk gestur Kunci layar; hanya kebijakan force-lock. Selama aktif, ShinLaunch tidak bisa dicopot sebelum hak ini dicabut.",
+        a.deviceAdmin, if (a.deviceAdmin) "Cabut hak admin" else "Aktifkan admin perangkat",
+    ) { if (a.deviceAdmin) { LockController.disable(ctx); vm.refreshAccess() } else LockController.requestAdmin(ctx) }
+    AccessRow(
+        "Akses penggunaan", "Untuk kartu Waktu layar, Sering digunakan, dan pengurutan drawer berdasarkan penggunaan. Data hanya dibaca di perangkat ini.",
+        a.usage, if (a.usage) "Kelola" else "Buka pengaturan Akses penggunaan",
+    ) { host.startIntent(vm.usageRepo.accessSettingsIntent()) }
+    Header("Izin runtime")
+    AccessRow("Kalender", "Untuk kartu Agenda; hanya dibaca di perangkat.", a.calendar, "Izinkan") { host.requestCalendarPermission() }
+    AccessRow("Kontak", "Untuk pencarian kontak; kueri tidak dikirim ke mana pun.", a.contacts, "Izinkan") { host.requestContactsPermission() }
 }

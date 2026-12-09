@@ -9,7 +9,12 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import android.appwidget.AppWidgetHostView
+import android.os.Bundle
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -58,6 +63,7 @@ fun HomeScreen(vm: LauncherViewModel, host: HostActions) {
     val settings by vm.settings.collectAsStateWithLifecycle()
     val layout by vm.layout.collectAsStateWithLifecycle()
     val apps by vm.apps.collectAsStateWithLifecycle()
+    val badges by vm.badges.collectAsStateWithLifecycle()
     val style = LocalShin.current
     val density = LocalDensity.current
     val appsByKey = remember(apps) { apps.associateBy { it.component } }
@@ -68,9 +74,15 @@ fun HomeScreen(vm: LauncherViewModel, host: HostActions) {
     var menuItem by remember { mutableStateOf<HomeItem?>(null) }
     var openFolderId by remember { mutableStateOf<String?>(null) }
     var backgroundMenu by remember { mutableStateOf(false) }
+    var resizeItem by remember { mutableStateOf<HomeItem?>(null) }
+    var pickWidget by remember { mutableStateOf(false) }
     var gridRect by remember { mutableStateOf(Rect.Zero) }
     var dockRect by remember { mutableStateOf(Rect.Zero) }
     var rootOrigin by remember { mutableStateOf(Offset.Zero) }
+
+    LaunchedEffect(pagerState) {
+        snapshotFlow { pagerState.currentPage }.collect { vm.currentHomePage = (it - 1).coerceAtLeast(0) }
+    }
 
     LaunchedEffect(Unit) {
         vm.events.collect { e ->
@@ -119,6 +131,15 @@ fun HomeScreen(vm: LauncherViewModel, host: HostActions) {
 
     fun dropDragged(d: DragState) {
         val p = d.pointer
+        if (d.item.type == ItemType.WIDGET) {
+            // Pegangan widget ada di pojok kanan atas, jadi sel di bawah jari adalah kolom paling kanan widget.
+            if (gridRect.contains(p)) {
+                val page = pagerState.currentPage - 1
+                val c = GridMath.cellAt(p.x - gridRect.left, p.y - gridRect.top, gridRect.width, gridRect.height, settings.rows, settings.cols)
+                if (c != null && page >= 0) vm.moveItem(d.item.id, page, c.first, (c.second - (d.item.spanCols - 1)).coerceAtLeast(0))
+            }
+            return
+        }
         if (dockRect.contains(p)) {
             val c = GridMath.cellAt(p.x - dockRect.left, p.y - dockRect.top, dockRect.width, dockRect.height, 1, settings.dockSlots)
             if (c != null) vm.moveItem(d.item.id, DOCK_PAGE, 0, c.second)
@@ -134,26 +155,41 @@ fun HomeScreen(vm: LauncherViewModel, host: HostActions) {
         val label = when (item.type) {
             ItemType.APP -> appsByKey[item.component]?.label.orEmpty()
             ItemType.FOLDER -> item.label ?: LayoutOps.DEFAULT_FOLDER_NAME
+            ItemType.WIDGET -> "Widget"
         }
         if (item.type == ItemType.APP && appsByKey[item.component] == null) return
+        val startDrag: (Offset) -> Unit = { rootPos -> drag = DragState(item, rootPos, 0f) }
+        val moveDrag: (Offset) -> Unit = { delta -> drag = drag?.let { it.copy(pointer = it.pointer + delta, moved = it.moved + delta.getDistance()) } }
+        val endDrag: () -> Unit = {
+            val d = drag
+            drag = null
+            if (d != null) { if (d.moved < slopPx) menuItem = d.item else dropDragged(d) }
+        }
+        val cancelDrag: () -> Unit = { drag = null }
+        if (item.type == ItemType.WIDGET) {
+            HomeWidgetCell(
+                item = item, host = host, hidden = drag?.item?.id == item.id,
+                onMenu = { menuItem = item },
+                onDragStart = startDrag, onDrag = moveDrag, onDragEnd = endDrag, onDragCancel = cancelDrag,
+            )
+            return
+        }
+        val badgeCount = when (item.type) {
+            ItemType.APP -> badges[BadgeMath.packageOf(item.component.orEmpty())] ?: 0
+            else -> item.children.map { BadgeMath.packageOf(it) }.distinct().sumOf { badges[it] ?: 0 }
+        }
         HomeCell(
             item = item, label = label, iconSize = settings.iconSizeDp.dp,
             showLabel = settings.showLabels, labelSp = settings.labelSizeSp,
             spacing = settings.iconSpacingDp.dp,
             hidden = drag?.item?.id == item.id,
             previewCount = settings.folderPreviewCount,
+            badgeCount = badgeCount, badgeMode = settings.badgeMode,
             onClick = {
                 if (item.type == ItemType.APP) item.component?.let { vm.launch(it) } else openFolderId = item.id
             },
             onMenu = { menuItem = item },
-            onDragStart = { rootPos -> drag = DragState(item, rootPos, 0f) },
-            onDrag = { delta -> drag = drag?.let { it.copy(pointer = it.pointer + delta, moved = it.moved + delta.getDistance()) } },
-            onDragEnd = {
-                val d = drag
-                drag = null
-                if (d != null) { if (d.moved < slopPx) menuItem = d.item else dropDragged(d) }
-            },
-            onDragCancel = { drag = null },
+            onDragStart = startDrag, onDrag = moveDrag, onDragEnd = endDrag, onDragCancel = cancelDrag,
         )
     }
 
@@ -209,7 +245,21 @@ fun HomeScreen(vm: LauncherViewModel, host: HostActions) {
         }
 
         // Ikon yang sedang diseret mengikuti jari.
-        drag?.let { d ->
+        drag?.takeIf { it.item.type == ItemType.WIDGET }?.let { d ->
+            val cw = gridRect.width / settings.cols
+            val ch = gridRect.height / settings.rows
+            val w = cw * d.item.spanCols
+            val h = ch * d.item.spanRows
+            val grip = with(density) { 24.dp.toPx() }
+            val outline = RoundedCornerShape(16.dp)
+            Box(
+                Modifier.offset { IntOffset((d.pointer.x - rootOrigin.x - w + grip).roundToInt(), (d.pointer.y - rootOrigin.y - grip).roundToInt()) }
+                    .size(with(density) { w.toDp() }, with(density) { h.toDp() })
+                    .background(Color.White.copy(alpha = 0.18f), outline)
+                    .border(2.dp, Color.White, outline),
+            )
+        }
+        drag?.takeIf { it.item.type != ItemType.WIDGET }?.let { d ->
             val size = settings.iconSizeDp.dp + 12.dp
             val half = with(density) { (size / 2).toPx() }
             Box(
@@ -234,6 +284,23 @@ fun HomeScreen(vm: LauncherViewModel, host: HostActions) {
             onUninstall = { appsByKey[item.component]?.let { vm.appRepo.requestUninstall(it.packageName) }; menuItem = null },
             onOpenFolder = { openFolderId = item.id; menuItem = null },
             onDissolve = { vm.dissolveFolder(item.id); menuItem = null },
+            onResize = { resizeItem = item; menuItem = null },
+        )
+    }
+
+    resizeItem?.let { w ->
+        ResizeWidgetDialog(
+            item = layout.items.firstOrNull { it.id == w.id } ?: w, maxCols = settings.cols, maxRows = settings.rows,
+            onApply = { c, r -> vm.resizeHomeWidget(w.id, c, r); resizeItem = null },
+            onDismiss = { resizeItem = null },
+        )
+    }
+
+    if (pickWidget) {
+        WidgetPickerDialog(
+            vm, weatherFirst = false,
+            onPick = { pickWidget = false; host.addWidget(it, WidgetTarget.HOME) },
+            onDismiss = { pickWidget = false },
         )
     }
 
@@ -257,6 +324,7 @@ fun HomeScreen(vm: LauncherViewModel, host: HostActions) {
             text = {
                 Column {
                     MenuRow("Pengaturan ShinLaunch") { backgroundMenu = false; vm.openSettings(SettingsScreen.ROOT) }
+                    MenuRow("Tambah widget") { backgroundMenu = false; pickWidget = true }
                     MenuRow("Ganti wallpaper") { backgroundMenu = false; host.pickWallpaper() }
                     MenuRow("Tambah halaman Home") { backgroundMenu = false; vm.addEmptyPage() }
                 }
@@ -303,7 +371,7 @@ private fun HomePage(
             for (item in layout.items) {
                 if (item.page != pageIndex) continue
                 key(item.id) {
-                    Box(Modifier.offset(cellW * item.col, cellH * item.row).size(cellW, cellH)) { cell(item) }
+                    Box(Modifier.offset(cellW * item.col, cellH * item.row).size(cellW * item.spanCols, cellH * item.spanRows)) { cell(item) }
                 }
             }
         }
@@ -315,7 +383,7 @@ private class TapGuard { var suppress = false }
 @Composable
 private fun HomeCell(
     item: HomeItem, label: String, iconSize: Dp, showLabel: Boolean, labelSp: Int, spacing: Dp,
-    hidden: Boolean, previewCount: Int,
+    hidden: Boolean, previewCount: Int, badgeCount: Int, badgeMode: BadgeMode,
     onClick: () -> Unit, onMenu: () -> Unit,
     onDragStart: (Offset) -> Unit, onDrag: (Offset) -> Unit, onDragEnd: () -> Unit, onDragCancel: () -> Unit,
 ) {
@@ -333,7 +401,7 @@ private fun HomeCell(
             .onGloballyPositioned { origin = it.positionInRoot() }
             .alpha(if (hidden) 0f else 1f)
             .semantics(mergeDescendants = true) {
-                contentDescription = label
+                contentDescription = if (badgeCount > 0) "$label, $badgeCount notifikasi" else label
                 customActions = listOf(CustomAccessibilityAction("Opsi untuk $label") { onMenu(); true })
             }
             .pointerInput(item.id) {
@@ -354,8 +422,11 @@ private fun HomeCell(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        if (item.type == ItemType.APP) item.component?.let { AppIcon(it, iconSize) }
-        else FolderPreview(item.children, iconSize, previewCount)
+        Box {
+            if (item.type == ItemType.APP) item.component?.let { AppIcon(it, iconSize) }
+            else FolderPreview(item.children, iconSize, previewCount)
+            BadgeMark(badgeCount, badgeMode, Modifier.align(Alignment.TopEnd))
+        }
         if (showLabel) {
             Text(
                 label, color = style.textOnWallpaper, fontSize = labelSp.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -406,14 +477,17 @@ private fun PageDots(count: Int, selected: Int, height: Dp) {
 private fun ItemMenuDialog(
     item: HomeItem, label: String,
     onDismiss: () -> Unit, onRemove: () -> Unit, onInfo: () -> Unit, onUninstall: () -> Unit,
-    onOpenFolder: () -> Unit, onDissolve: () -> Unit,
+    onOpenFolder: () -> Unit, onDissolve: () -> Unit, onResize: () -> Unit,
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(label.ifEmpty { "Item" }) },
         text = {
             Column {
-                if (item.type == ItemType.APP) {
+                if (item.type == ItemType.WIDGET) {
+                    MenuRow("Ubah ukuran widget", onResize)
+                    MenuRow("Hapus widget", onRemove)
+                } else if (item.type == ItemType.APP) {
                     MenuRow("Info aplikasi", onInfo)
                     MenuRow("Hapus dari Home", onRemove)
                     MenuRow("Copot pemasangan", onUninstall)
@@ -481,5 +555,87 @@ private fun FolderDialog(
             },
             confirmButton = { TextButton({ childMenu = null }) { Text("Tutup") } },
         )
+    }
+}
+
+@Composable
+private fun HomeWidgetCell(
+    item: HomeItem, host: HostActions, hidden: Boolean, onMenu: () -> Unit,
+    onDragStart: (Offset) -> Unit, onDrag: (Offset) -> Unit, onDragEnd: () -> Unit, onDragCancel: () -> Unit,
+) {
+    val view = remember(item.appWidgetId) { host.createWidgetView(item.appWidgetId) }
+    var origin by remember { mutableStateOf(Offset.Zero) }
+    val guard = remember { TapGuard() }
+    val curMenu by rememberUpdatedState(onMenu)
+    val curStart by rememberUpdatedState(onDragStart)
+    val curDrag by rememberUpdatedState(onDrag)
+    val curEnd by rememberUpdatedState(onDragEnd)
+    val curCancel by rememberUpdatedState(onDragCancel)
+    val curOrigin by rememberUpdatedState(origin)
+    BoxWithConstraints(Modifier.fillMaxSize().padding(2.dp).alpha(if (hidden) 0f else 1f)) {
+        val w = maxWidth.value.toInt()
+        val h = maxHeight.value.toInt()
+        if (view == null) {
+            Text("Widget tidak tersedia (aplikasi mungkin dihapus). Gunakan ⋮ untuk menghapus.", color = Color.White, modifier = Modifier.align(Alignment.Center).padding(8.dp))
+        } else {
+            AndroidView(
+                factory = { view },
+                update = { v -> (v as? AppWidgetHostView)?.updateAppWidgetSize(Bundle(), w, h, w, h) },
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+        // Pegangan widget: ketuk = menu (ukuran/hapus), tekan lama lalu geser = pindahkan. Area sentuh 48dp.
+        Box(
+            Modifier.align(Alignment.TopEnd).size(48.dp)
+                .onGloballyPositioned { origin = it.positionInRoot() }
+                .semantics { contentDescription = "Opsi widget: ubah ukuran, pindahkan, hapus" }
+                .pointerInput(item.id) {
+                    detectTapGestures(
+                        onPress = { guard.suppress = false },
+                        onTap = { if (guard.suppress) guard.suppress = false else curMenu() },
+                    )
+                }
+                .pointerInput(item.id) {
+                    detectDragGesturesAfterLongPress(
+                        onDragStart = { offset -> guard.suppress = true; curStart(curOrigin + offset) },
+                        onDrag = { change, amount -> change.consume(); curDrag(amount) },
+                        onDragEnd = { curEnd() },
+                        onDragCancel = { curCancel() },
+                    )
+                },
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(Modifier.size(32.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.5f)), contentAlignment = Alignment.Center) {
+                Icon(Icons.Default.MoreVert, contentDescription = null, tint = Color.White)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ResizeWidgetDialog(item: HomeItem, maxCols: Int, maxRows: Int, onApply: (Int, Int) -> Unit, onDismiss: () -> Unit) {
+    var cols by remember(item.id) { mutableIntStateOf(item.spanCols) }
+    var rows by remember(item.id) { mutableIntStateOf(item.spanRows) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Ubah ukuran widget") },
+        text = {
+            Column {
+                Stepper("Lebar", cols, 1, maxCols) { cols = it }
+                Stepper("Tinggi", rows, 1, maxRows) { rows = it }
+                Text("Ukuran dalam sel grid. Jika tidak muat di tempat sekarang, widget dipindah ke area kosong di halaman yang sama.", style = MaterialTheme.typography.bodySmall)
+            }
+        },
+        confirmButton = { TextButton({ onApply(cols, rows) }) { Text("Terapkan") } },
+        dismissButton = { TextButton(onDismiss) { Text("Batal") } },
+    )
+}
+
+@Composable
+private fun Stepper(label: String, value: Int, min: Int, max: Int, onChange: (Int) -> Unit) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text("$label: $value sel", Modifier.weight(1f))
+        TextButton({ onChange((value - 1).coerceAtLeast(min)) }, enabled = value > min) { Text("−") }
+        TextButton({ onChange((value + 1).coerceAtMost(max)) }, enabled = value < max) { Text("+") }
     }
 }

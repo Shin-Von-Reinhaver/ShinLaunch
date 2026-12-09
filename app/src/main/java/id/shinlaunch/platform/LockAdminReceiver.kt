@@ -17,20 +17,29 @@ object LockController {
         return dpm.isAdminActive(admin(context))
     }
 
-    /** Mengunci layar bila admin aktif; jika belum, membuka layar persetujuan sistem. Mengembalikan true bila terkunci. */
+    /**
+     * Mengunci layar: Device Admin bila aktif, lalu layanan aksesibilitas (Android 9+) bila menyala;
+     * jika keduanya belum aktif, membuka layar persetujuan Device Admin. Mengembalikan true bila terkunci.
+     */
     fun lockOrRequest(context: Context): Boolean {
         val dpm = context.getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
         if (dpm.isAdminActive(admin(context))) {
             dpm.lockNow()
             return true
         }
+        if (ShinAccessibilityService.lockScreen()) return true
+        requestAdmin(context)
+        return false
+    }
+
+    /** Membuka layar persetujuan Device Admin sistem (tanpa mengunci layar). */
+    fun requestAdmin(context: Context) {
         context.startActivity(
             Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN)
                 .putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN, admin(context))
                 .putExtra(DevicePolicyManager.EXTRA_ADD_EXPLANATION, "Diperlukan hanya untuk gestur kunci layar. ShinLaunch tidak memakai kebijakan lain.")
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         )
-        return false
     }
 
     /** Menghapus hak admin (pengguna bisa mencabutnya kapan saja). */

@@ -6,12 +6,14 @@ import java.util.UUID
 /** Halaman khusus untuk dock. Dock selalu satu baris (row = 0), col = nomor slot. */
 const val DOCK_PAGE = -1
 
-enum class ItemType { APP, FOLDER }
+enum class ItemType { APP, FOLDER, WIDGET }
 
 /**
  * Satu item di layar Home atau dock.
  * APP    -> [component] berisi kunci "package/class".
  * FOLDER -> [label] nama folder, [children] kunci komponen aplikasi di dalamnya.
+ * WIDGET -> [component] provider widget, [appWidgetId] id dari AppWidgetHost, menempati
+ *           [spanCols] x [spanRows] sel mulai dari (row, col). Widget tidak boleh di dock.
  */
 @Serializable
 data class HomeItem(
@@ -23,6 +25,9 @@ data class HomeItem(
     val component: String? = null,
     val label: String? = null,
     val children: List<String> = emptyList(),
+    val spanCols: Int = 1,
+    val spanRows: Int = 1,
+    val appWidgetId: Int = 0,
 )
 
 @Serializable
@@ -40,11 +45,32 @@ data class GridSpec(val rows: Int, val cols: Int, val dockSlots: Int) {
 object LayoutOps {
     const val DEFAULT_FOLDER_NAME = "Folder"
 
-    fun itemAt(l: HomeLayout, page: Int, row: Int, col: Int): HomeItem? =
-        l.items.firstOrNull { it.page == page && it.row == row && it.col == col }
+    /** Item yang menutupi sel (row, col); widget menutupi semua sel span-nya. */
+    fun itemAt(l: HomeLayout, page: Int, row: Int, col: Int, ignoreId: String? = null): HomeItem? =
+        l.items.firstOrNull {
+            it.id != ignoreId && it.page == page &&
+                row in it.row until it.row + it.spanRows && col in it.col until it.col + it.spanCols
+        }
 
     fun containsComponent(l: HomeLayout, component: String): Boolean =
-        l.items.any { it.component == component || component in it.children }
+        l.items.any { (it.type == ItemType.APP && it.component == component) || component in it.children }
+
+    /** Persegi spanRows x spanCols mulai dari (row, col) berada di dalam grid dan bebas (kecuali [ignoreId]). */
+    fun rectFree(l: HomeLayout, page: Int, row: Int, col: Int, spanRows: Int, spanCols: Int, grid: GridSpec, ignoreId: String? = null): Boolean {
+        if (row < 0 || col < 0 || spanRows < 1 || spanCols < 1) return false
+        if (row + spanRows > grid.rowsFor(page) || col + spanCols > grid.colsFor(page)) return false
+        for (r in row until row + spanRows) for (c in col until col + spanCols) {
+            if (itemAt(l, page, r, c, ignoreId) != null) return false
+        }
+        return true
+    }
+
+    fun freeRect(l: HomeLayout, page: Int, grid: GridSpec, spanRows: Int, spanCols: Int, ignoreId: String? = null): Pair<Int, Int>? {
+        for (r in 0..(grid.rowsFor(page) - spanRows)) for (c in 0..(grid.colsFor(page) - spanCols)) {
+            if (rectFree(l, page, r, c, spanRows, spanCols, grid, ignoreId)) return r to c
+        }
+        return null
+    }
 
     fun freeCell(l: HomeLayout, page: Int, grid: GridSpec): Pair<Int, Int>? {
         for (r in 0 until grid.rowsFor(page)) {
@@ -57,17 +83,23 @@ object LayoutOps {
 
     private fun inBounds(i: HomeItem, l: HomeLayout, grid: GridSpec): Boolean {
         val pageOk = i.page == DOCK_PAGE || i.page in 0 until l.pageCount
+        if (i.type == ItemType.WIDGET) {
+            return i.page >= 0 && pageOk && i.row >= 0 && i.col >= 0 &&
+                i.row + i.spanRows <= grid.rowsFor(i.page) && i.col + i.spanCols <= grid.colsFor(i.page)
+        }
         return pageOk && i.row in 0 until grid.rowsFor(i.page) && i.col in 0 until grid.colsFor(i.page)
     }
 
     /** Menaruh [item] di sel kosong pertama (halaman pilihan dulu, lalu halaman lain, lalu halaman baru). */
-    private fun place(l: HomeLayout, item: HomeItem, grid: GridSpec, preferredPage: Int): HomeLayout {
+    private fun place(l: HomeLayout, raw: HomeItem, grid: GridSpec, preferredPage: Int): HomeLayout {
+        val isWidget = raw.type == ItemType.WIDGET
+        val item = if (isWidget) raw.copy(spanCols = raw.spanCols.coerceIn(1, grid.cols), spanRows = raw.spanRows.coerceIn(1, grid.rows)) else raw
         val order = buildList {
             if (preferredPage in 0 until l.pageCount) add(preferredPage)
             for (p in 0 until l.pageCount) if (p !in this) add(p)
         }
         for (p in order) {
-            val cell = freeCell(l, p, grid) ?: continue
+            val cell = (if (isWidget) freeRect(l, p, grid, item.spanRows, item.spanCols) else freeCell(l, p, grid)) ?: continue
             return l.copy(items = l.items + item.copy(page = p, row = cell.first, col = cell.second))
         }
         val newPage = l.pageCount
@@ -83,6 +115,32 @@ object LayoutOps {
         return place(l, item, grid, preferredPage)
     }
 
+    fun addWidget(
+        l: HomeLayout, appWidgetId: Int, provider: String, spanCols: Int, spanRows: Int, grid: GridSpec,
+        preferredPage: Int = 0, newId: () -> String = { UUID.randomUUID().toString() },
+    ): HomeLayout {
+        val item = HomeItem(
+            newId(), ItemType.WIDGET, 0, 0, 0, component = provider,
+            spanCols = spanCols, spanRows = spanRows, appWidgetId = appWidgetId,
+        )
+        return place(l, item, grid, preferredPage)
+    }
+
+    /** Mengubah ukuran widget; jika tidak muat di tempatnya, dicari posisi bebas di halaman yang sama. */
+    fun resizeWidget(l: HomeLayout, id: String, spanCols: Int, spanRows: Int, grid: GridSpec): HomeLayout {
+        val w = l.items.firstOrNull { it.id == id && it.type == ItemType.WIDGET } ?: return l
+        val sc = spanCols.coerceIn(1, grid.cols)
+        val sr = spanRows.coerceIn(1, grid.rows)
+        val pos = if (rectFree(l, w.page, w.row, w.col, sr, sc, grid, id)) w.row to w.col
+        else freeRect(l, w.page, grid, sr, sc, id) ?: return l
+        return l.copy(items = l.items.map {
+            if (it.id == id) it.copy(row = pos.first, col = pos.second, spanCols = sc, spanRows = sr) else it
+        })
+    }
+
+    /** Widget dibuang (id widget bersifat khusus perangkat) - dipakai saat restore backup. */
+    fun withoutWidgets(l: HomeLayout): HomeLayout = l.copy(items = l.items.filter { it.type != ItemType.WIDGET })
+
     /** Memindahkan item. Menjatuhkan app ke app lain membuat folder; ke folder menambah isinya. */
     fun move(
         l: HomeLayout, id: String, page: Int, row: Int, col: Int, grid: GridSpec,
@@ -91,7 +149,12 @@ object LayoutOps {
         val item = l.items.firstOrNull { it.id == id } ?: return l
         if (item.page == page && item.row == row && item.col == col) return l
         val pageOk = page == DOCK_PAGE || page in 0 until l.pageCount
-        if (!pageOk || row !in 0 until grid.rowsFor(page) || col !in 0 until grid.colsFor(page)) return l
+        if (!pageOk) return l
+        if (item.type == ItemType.WIDGET) {
+            if (page == DOCK_PAGE || !rectFree(l, page, row, col, item.spanRows, item.spanCols, grid, ignoreId = id)) return l
+            return l.copy(items = l.items.map { if (it.id == id) it.copy(page = page, row = row, col = col) else it })
+        }
+        if (row !in 0 until grid.rowsFor(page) || col !in 0 until grid.colsFor(page)) return l
 
         val target = itemAt(l, page, row, col)
         return when {

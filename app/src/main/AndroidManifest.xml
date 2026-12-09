@@ -66,6 +66,31 @@
             </intent-filter>
         </activity>
 
+        <!-- Akses Notifikasi: hanya menghitung notifikasi per aplikasi untuk badge. -->
+        <service
+            android:name=".platform.NotificationBadgeService"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+
+        <!-- Aksesibilitas minimal: hanya tindakan global (panel notifikasi, pengaturan cepat, kunci layar). -->
+        <service
+            android:name=".platform.ShinAccessibilityService"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/accessibility_service" />
+        </service>
+
         <!-- Device Admin resmi: hanya dipakai untuk gestur "kunci layar" (lockNow). -->
         <receiver
             android:name=".platform.LockAdminReceiver"

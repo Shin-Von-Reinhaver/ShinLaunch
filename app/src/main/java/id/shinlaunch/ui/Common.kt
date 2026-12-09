@@ -1,8 +1,13 @@
 package id.shinlaunch.ui
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.runtime.*
@@ -15,6 +20,9 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.Dp
 import kotlin.math.abs
+
+/** Hitungan notifikasi per paket (diisi di LauncherRoot). */
+val LocalBadges = staticCompositionLocalOf<Map<String, Int>> { emptyMap() }
 
 /** Pemuat ikon aplikasi (diisi dari AppRepository di MainActivity). */
 val LocalIconLoader = staticCompositionLocalOf<suspend (String) -> ImageBitmap?> { { null } }
@@ -59,3 +67,31 @@ fun Modifier.observeSwipes(thresholdPx: Float, isBlocked: () -> Boolean, onSwipe
             }
         }
     }
+
+/** Penanda badge notifikasi: titik atau angka (maks "99+"). Tidak tampil bila hitungan 0 atau mode OFF. */
+@Composable
+fun BadgeMark(count: Int, mode: id.shinlaunch.domain.BadgeMode, modifier: Modifier = Modifier) {
+    if (count <= 0 || mode == id.shinlaunch.domain.BadgeMode.OFF) return
+    val red = androidx.compose.ui.graphics.Color(0xFFE53935)
+    if (mode == id.shinlaunch.domain.BadgeMode.DOT) {
+        Box(modifier.size(12.dp).clip(androidx.compose.foundation.shape.CircleShape).background(red))
+    } else {
+        Box(
+            modifier.defaultMinSize(minWidth = 18.dp, minHeight = 18.dp).clip(androidx.compose.foundation.shape.CircleShape).background(red),
+            contentAlignment = Alignment.Center,
+        ) {
+            androidx.compose.material3.Text(
+                id.shinlaunch.domain.BadgeMath.label(count), color = androidx.compose.ui.graphics.Color.White,
+                fontSize = 10.sp, modifier = Modifier.padding(horizontal = 4.dp),
+            )
+        }
+    }
+}
+
+@Composable
+fun BadgedIcon(component: String, size: Dp, count: Int, mode: id.shinlaunch.domain.BadgeMode) {
+    Box {
+        AppIcon(component, size)
+        BadgeMark(count, mode, Modifier.align(Alignment.TopEnd))
+    }
+}

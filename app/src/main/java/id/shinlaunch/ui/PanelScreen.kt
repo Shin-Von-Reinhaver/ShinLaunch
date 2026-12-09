@@ -57,6 +57,7 @@ fun PanelScreen(vm: LauncherViewModel, host: HostActions) {
         items(PanelCards.visibleOrdered(cards), key = { it.name }) { id ->
             when (id) {
                 CardId.GREETING -> GreetingCard(vm, now, settings.displayName)
+                CardId.WEATHER -> WeatherCard(vm, host)
                 CardId.CALENDAR -> CalendarCard(vm, host, settings)
                 CardId.TASKS -> TasksCard(vm)
                 CardId.SCREEN_TIME -> ScreenTimeCard(vm, host)
@@ -188,8 +189,6 @@ private fun GreetingCard(vm: LauncherViewModel, nowMillis: Long, displayName: St
     CardFrame("Sapaan", CardId.GREETING, vm) {
         Text(Greeting.text(hour, displayName), style = MaterialTheme.typography.headlineSmall)
         Text(date, style = MaterialTheme.typography.bodyMedium)
-        Spacer(Modifier.height(4.dp))
-        Text("Cuaca: belum tersedia (butuh API cuaca dan izin lokasi).", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -313,7 +312,7 @@ private fun AppRow(vm: LauncherViewModel, apps: List<AppInfo>) {
                 Modifier.width(72.dp).clickable { vm.launch(a.component) }.padding(vertical = 4.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                AppIcon(a.component, settings.iconSizeDp.dp)
+                BadgedIcon(a.component, settings.iconSizeDp.dp, LocalBadges.current[id.shinlaunch.domain.BadgeMath.packageOf(a.component)] ?: 0, settings.badgeMode)
                 Text(a.label, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelSmall)
             }
         }
@@ -400,28 +399,31 @@ private fun WidgetsCard(vm: LauncherViewModel, host: HostActions) {
     val widgets by vm.widgets.collectAsStateWithLifecycle()
     var picking by remember { mutableStateOf(false) }
     CardFrame("Widget", CardId.WIDGETS, vm, extra = listOf("Tambah widget" to { picking = true })) {
-        if (widgets.isEmpty()) Text("Belum ada widget. Beberapa produsen perangkat membatasi widget pada launcher pihak ketiga.", style = MaterialTheme.typography.bodySmall)
-        widgets.forEach { w -> WidgetItem(vm, host, w) }
+        val mine = widgets.filter { it.slot == "PANEL" }
+        if (mine.isEmpty()) Text("Belum ada widget. Widget juga bisa ditaruh langsung di Home: tekan lama area kosong > Tambah widget. Beberapa produsen perangkat membatasi widget pada launcher pihak ketiga.", style = MaterialTheme.typography.bodySmall)
+        mine.forEach { w -> WidgetItem(vm, host, w) }
         TextButton({ picking = true }) { Icon(Icons.Default.Add, null); Spacer(Modifier.width(4.dp)); Text("Tambah widget") }
     }
     if (picking) {
-        val providers = remember { vm.widgetController.providers() }
-        AlertDialog(
-            onDismissRequest = { picking = false },
-            title = { Text("Pilih widget") },
-            text = {
-                androidx.compose.foundation.lazy.LazyColumn(Modifier.heightIn(max = 360.dp)) {
-                    items(providers.size) { i ->
-                        val p = providers[i]
-                        Text(
-                            vm.widgetController.label(p),
-                            Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { picking = false; host.addWidget(p) }.padding(vertical = 12.dp),
-                        )
-                    }
-                }
-            },
-            confirmButton = { TextButton({ picking = false }) { Text("Batal") } },
-        )
+        WidgetPickerDialog(vm, weatherFirst = false, onPick = { picking = false; host.addWidget(it, WidgetTarget.PANEL) }, onDismiss = { picking = false })
+    }
+}
+
+@Composable
+private fun WeatherCard(vm: LauncherViewModel, host: HostActions) {
+    val widgets by vm.widgets.collectAsStateWithLifecycle()
+    var picking by remember { mutableStateOf(false) }
+    val current = widgets.firstOrNull { it.slot == "WEATHER" }
+    CardFrame("Cuaca", CardId.WEATHER, vm, extra = listOf("Ganti widget cuaca" to { picking = true })) {
+        if (current == null) {
+            Text("Cuaca ditampilkan lewat widget dari aplikasi cuaca pilihan Anda, jadi ShinLaunch tidak memanggil API cuaca dan tidak meminta lokasi. Pasang dulu aplikasi cuaca bila belum ada.", style = MaterialTheme.typography.bodyMedium)
+            Button({ picking = true }) { Text("Pilih widget cuaca") }
+        } else {
+            WidgetItem(vm, host, current)
+        }
+    }
+    if (picking) {
+        WidgetPickerDialog(vm, weatherFirst = true, onPick = { picking = false; host.addWidget(it, WidgetTarget.WEATHER) }, onDismiss = { picking = false })
     }
 }
 

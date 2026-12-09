@@ -6,7 +6,7 @@ enum class DrawerSort { NAME, USAGE }
 enum class GestureSlot { SWIPE_UP, SWIPE_DOWN, SWIPE_LEFT, DOUBLE_TAP }
 
 /** Aksi gestur. OPEN_APP membawa argumen kunci komponen, disimpan sebagai "OPEN_APP:pkg/cls". */
-enum class GestureKind { NONE, OPEN_SEARCH, OPEN_DRAWER, OPEN_SETTINGS, OPEN_PANEL, LOCK_SCREEN, OPEN_APP }
+enum class GestureKind { NONE, OPEN_SEARCH, OPEN_DRAWER, OPEN_SETTINGS, OPEN_PANEL, LOCK_SCREEN, OPEN_APP, OPEN_NOTIFICATIONS, OPEN_QUICK_SETTINGS }
 
 data class GestureAction(val kind: GestureKind, val arg: String? = null) {
     fun encode(): String = if (kind == GestureKind.OPEN_APP && arg != null) "OPEN_APP:$arg" else kind.name
@@ -43,6 +43,7 @@ data class LauncherSettings(
     val marginTopDp: Int = 8,
     val marginBottomDp: Int = 8,
     val iconShape: IconShape = IconShape.SQUIRCLE,
+    val badgeMode: BadgeMode = BadgeMode.DOT,
     // Folder
     val folderCols: Int = 3,
     val folderPreviewCount: Int = 4,     // 4 atau 9
@@ -90,6 +91,7 @@ object SettingsCodec {
         put("marginTopDp", s.marginTopDp.toString())
         put("marginBottomDp", s.marginBottomDp.toString())
         put("iconShape", s.iconShape.name)
+        put("badgeMode", s.badgeMode.name)
         put("folderCols", s.folderCols.toString())
         put("folderPreviewCount", s.folderPreviewCount.toString())
         put("drawerSort", s.drawerSort.name)
@@ -131,6 +133,7 @@ object SettingsCodec {
             marginTopDp = int("marginTopDp", d.marginTopDp, 0, 96),
             marginBottomDp = int("marginBottomDp", d.marginBottomDp, 0, 96),
             iconShape = enumOf(m, "iconShape", d.iconShape),
+            badgeMode = enumOf(m, "badgeMode", d.badgeMode),
             folderCols = int("folderCols", d.folderCols, 2, 5),
             folderPreviewCount = if (m["folderPreviewCount"] == "9") 9 else 4,
             drawerSort = enumOf(m, "drawerSort", d.drawerSort),
