@@ -140,6 +140,8 @@ private fun AppGrid(
     onLaunch: (AppInfo) -> Unit, onMenu: (AppInfo) -> Unit,
 ) {
     if (apps.isEmpty()) { Centered(emptyText); return }
+    val badges = LocalBadges.current
+    val badgeMode = LocalShin.current.settings.badgeMode
     LazyVerticalGrid(columns = GridCells.Fixed(cols), modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(8.dp)) {
         items(apps, key = { it.component }) { a ->
             Column(
@@ -148,7 +150,7 @@ private fun AppGrid(
                     .padding(vertical = 8.dp, horizontal = 4.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                AppIcon(a.component, iconSizeDp.dp)
+                BadgedIcon(a.component, iconSizeDp.dp, badges[id.shinlaunch.domain.BadgeMath.packageOf(a.component)] ?: 0, badgeMode)
                 Text(a.label, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
             }
         }

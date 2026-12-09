@@ -22,6 +22,7 @@ import id.shinlaunch.ui.HostActions
 import id.shinlaunch.ui.LauncherRoot
 import id.shinlaunch.ui.LocalIconLoader
 import id.shinlaunch.ui.ShinTheme
+import id.shinlaunch.ui.WidgetTarget
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -29,6 +30,7 @@ class MainActivity : ComponentActivity() {
 
     private var pendingWidgetId = -1
     private var pendingProvider: AppWidgetProviderInfo? = null
+    private var pendingTarget = WidgetTarget.PANEL
 
     private val bindLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
         val p = pendingProvider ?: return@registerForActivityResult
@@ -50,7 +52,7 @@ class MainActivity : ComponentActivity() {
             requestCalendarPermission = { permissionLauncher.launch(Manifest.permission.READ_CALENDAR) },
             requestContactsPermission = { permissionLauncher.launch(Manifest.permission.READ_CONTACTS) },
             startIntent = { safeStart(it) },
-            addWidget = { addWidget(it) },
+            addWidget = { info, target -> addWidget(info, target) },
             createWidgetView = { vm.widgetController.createView(this, it) },
             createBackup = { createDoc.launch("shinlaunch-backup.json") },
             restoreBackup = { openDoc.launch(arrayOf("*/*")) },
@@ -87,6 +89,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         vm.refreshPanel() // izin Usage Access/Kalender mungkin baru diubah di layar sistem
+        vm.refreshAccess() // Akses Notifikasi/Aksesibilitas/Admin perangkat mungkin baru diubah
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -106,11 +109,12 @@ class MainActivity : ComponentActivity() {
 
     // ---- Widget: bind (izin) -> konfigurasi (jika ada) -> simpan ----
 
-    private fun addWidget(p: AppWidgetProviderInfo) {
+    private fun addWidget(p: AppWidgetProviderInfo, target: WidgetTarget) {
         val c = vm.widgetController
         val id = c.allocateId()
         pendingWidgetId = id
         pendingProvider = p
+        pendingTarget = target
         if (c.tryBind(id, p.provider)) continueWidget(id, p)
         else bindLauncher.launch(c.bindPermissionIntent(id, p.provider))
     }
@@ -122,9 +126,18 @@ class MainActivity : ComponentActivity() {
                 c.deleteId(id); clearPending(); vm.emit("Widget tidak dapat dikonfigurasi")
             }
         } else {
-            vm.addWidgetEntry(id, p.provider.flattenToString())
-            clearPending()
+            finishWidget(id, p)
         }
+    }
+
+    private fun finishWidget(id: Int, p: AppWidgetProviderInfo) {
+        val provider = p.provider.flattenToString()
+        when (pendingTarget) {
+            WidgetTarget.HOME -> vm.addHomeWidget(id, provider, p.minWidth, p.minHeight)
+            WidgetTarget.WEATHER -> vm.setWeatherWidget(id, provider)
+            WidgetTarget.PANEL -> vm.addWidgetEntry(id, provider, "PANEL")
+        }
+        clearPending()
     }
 
     private fun clearPending() { pendingWidgetId = -1; pendingProvider = null }
@@ -135,8 +148,7 @@ class MainActivity : ComponentActivity() {
         if (requestCode != WidgetController.REQUEST_CONFIGURE) return
         val id = data?.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, pendingWidgetId) ?: pendingWidgetId
         val p = pendingProvider
-        if (resultCode == RESULT_OK && p != null) vm.addWidgetEntry(id, p.provider.flattenToString())
-        else vm.widgetController.deleteId(id)
-        clearPending()
+        if (resultCode == RESULT_OK && p != null) finishWidget(id, p)
+        else { vm.widgetController.deleteId(id); clearPending() }
     }
 }

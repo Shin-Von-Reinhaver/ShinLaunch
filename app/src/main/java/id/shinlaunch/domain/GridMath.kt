@@ -16,4 +16,10 @@ object GridMath {
     /** Ukuran sel; semua sama besar. */
     fun cellSize(width: Float, height: Float, rows: Int, cols: Int): Pair<Float, Float> =
         if (rows <= 0 || cols <= 0) 0f to 0f else (width / cols) to (height / rows)
+
+    /** Jumlah sel yang dibutuhkan agar ukuran minimum widget ([minDp]) muat; minimal 1. */
+    fun spanFor(minDp: Float, cellDp: Float): Int {
+        if (cellDp <= 0f || minDp <= 0f) return 1
+        return kotlin.math.ceil(minDp / cellDp).toInt().coerceAtLeast(1)
+    }
 }

@@ -285,3 +285,121 @@ class AccountTest {
         assertEquals(SyncStatus.NotAvailable, NoSync().status)
     }
 }
+
+class WidgetLayoutTest {
+    private val grid = GridSpec(rows = 4, cols = 4, dockSlots = 4)
+    private var n = 0
+    private fun id() = "w${n++}"
+
+    @Test fun widgetOccupiesItsWholeRect() {
+        var l = LayoutOps.addWidget(HomeLayout(), 7, "p/Weather", spanCols = 2, spanRows = 2, grid = grid, newId = ::id)
+        val w = l.items.single()
+        assertEquals(Triple(0, 0, 0), Triple(w.page, w.row, w.col))
+        assertEquals(w.id, LayoutOps.itemAt(l, 0, 1, 1)?.id)
+        assertNull(LayoutOps.itemAt(l, 0, 2, 2))
+        // app berikutnya melewati sel yang tertutup widget
+        l = LayoutOps.addApp(l, "a/b", grid, newId = ::id)
+        val app = l.items.first { it.type == ItemType.APP }
+        assertEquals(0 to 2, app.row to app.col)
+    }
+
+    @Test fun widgetSpansAreClampedToGrid() {
+        val l = LayoutOps.addWidget(HomeLayout(), 1, "p/W", spanCols = 9, spanRows = 9, grid = grid, newId = ::id)
+        assertEquals(4 to 4, l.items.single().spanCols to l.items.single().spanRows)
+    }
+
+    @Test fun widgetGoesToNewPageWhenNoRoom() {
+        var l = HomeLayout()
+        l = LayoutOps.addWidget(l, 1, "p/A", 4, 4, grid, newId = ::id)
+        l = LayoutOps.addWidget(l, 2, "p/B", 2, 2, grid, newId = ::id)
+        assertEquals(2, l.pageCount)
+        assertEquals(1, l.items.last().page)
+    }
+
+    @Test fun moveWidgetRejectsOverlapAndOutOfBounds() {
+        var l = LayoutOps.addWidget(HomeLayout(), 1, "p/W", 2, 2, grid, newId = ::id)
+        l = LayoutOps.addApp(l, "a/b", grid, newId = ::id) // di (0,2)
+        val w = l.items.first { it.type == ItemType.WIDGET }
+        assertEquals(l, LayoutOps.move(l, w.id, 0, 0, 1, grid, ::id)) // menimpa app di (0,2)
+        assertEquals(l, LayoutOps.move(l, w.id, 0, 3, 3, grid, ::id))  // keluar batas
+        assertEquals(l, LayoutOps.move(l, w.id, DOCK_PAGE, 0, 0, grid, ::id)) // tidak boleh di dock
+        val ok = LayoutOps.move(l, w.id, 0, 2, 0, grid, ::id)
+        val moved = ok.items.first { it.type == ItemType.WIDGET }
+        assertEquals(2 to 0, moved.row to moved.col)
+    }
+
+    @Test fun appDroppedOnWidgetIsRejected() {
+        var l = LayoutOps.addWidget(HomeLayout(), 1, "p/W", 2, 2, grid, newId = ::id)
+        l = LayoutOps.addApp(l, "a/b", grid, newId = ::id)
+        val app = l.items.first { it.type == ItemType.APP }
+        assertEquals(l, LayoutOps.move(l, app.id, 0, 1, 1, grid, ::id))
+    }
+
+    @Test fun resizeInPlaceOrRelocate() {
+        var l = LayoutOps.addWidget(HomeLayout(), 1, "p/W", 1, 1, grid, newId = ::id)
+        val id = l.items.single().id
+        l = LayoutOps.resizeWidget(l, id, 3, 2, grid)
+        assertEquals(3 to 2, l.items.single().spanCols to l.items.single().spanRows)
+        // app di (0,3) menghalangi pelebaran ke 4 kolom pada baris 0 -> widget pindah ke posisi bebas
+        l = LayoutOps.addApp(l, "a/b", grid, newId = ::id)
+        val resized = LayoutOps.resizeWidget(l, id, 4, 1, grid)
+        val w = resized.items.first { it.type == ItemType.WIDGET }
+        assertEquals(1, w.row)
+        assertEquals(4, w.spanCols)
+    }
+
+    @Test fun fitRelocatesWidgetWhenGridShrinks() {
+        var l = LayoutOps.addWidget(HomeLayout(), 1, "p/W", 3, 3, grid, newId = ::id)
+        l = LayoutOps.move(l, l.items.single().id, 0, 1, 1, grid, ::id)
+        val fitted = LayoutOps.fit(l, GridSpec(3, 3, 4), ::id)
+        val w = fitted.items.single()
+        assertEquals(0 to 0, w.row to w.col)
+        assertEquals(3, w.spanCols)
+    }
+
+    @Test fun withoutWidgetsKeepsApps() {
+        var l = LayoutOps.addWidget(HomeLayout(), 1, "p/W", 2, 2, grid, newId = ::id)
+        l = LayoutOps.addApp(l, "a/b", grid, newId = ::id)
+        assertEquals(listOf("a/b"), LayoutOps.withoutWidgets(l).items.map { it.component })
+    }
+
+    @Test fun widgetComponentDoesNotCountAsInstalledApp() {
+        val l = LayoutOps.addWidget(HomeLayout(), 1, "p/Same", 1, 1, grid, newId = ::id)
+        assertTrue(!LayoutOps.containsComponent(l, "p/Same"))
+    }
+
+    @Test fun spanForRoundsUp() {
+        assertEquals(1, GridMath.spanFor(40f, 80f))
+        assertEquals(2, GridMath.spanFor(110f, 80f))
+        assertEquals(3, GridMath.spanFor(160.5f, 80f))
+        assertEquals(1, GridMath.spanFor(0f, 80f))
+    }
+}
+
+class BadgeMathTest {
+    @Test fun countsPerPackageIgnoringOngoingAndOwn() {
+        val list = listOf(
+            NotifInfo("chat", false, false), NotifInfo("chat", false, false), NotifInfo("chat", false, true),
+            NotifInfo("music", true, false),
+            NotifInfo("mail", false, true),               // hanya ringkasan -> 1
+            NotifInfo("id.shinlaunch", false, false),
+        )
+        val r = BadgeMath.compute(list, ownPackage = "id.shinlaunch")
+        assertEquals(mapOf("chat" to 2, "mail" to 1), r)
+    }
+
+    @Test fun helpers() {
+        assertEquals("com.x", BadgeMath.packageOf("com.x/.Main"))
+        assertEquals("99+", BadgeMath.label(150))
+        assertEquals("7", BadgeMath.label(7))
+    }
+}
+
+class WidgetSuggestTest {
+    @Test fun detectsWeatherWidgets() {
+        assertTrue(WidgetSuggest.isWeather("Cuaca", "com.x"))
+        assertTrue(WidgetSuggest.isWeather("Clock", "com.google.android.apps.weather"))
+        assertTrue(WidgetSuggest.isWeather("Forecast 4x2", "a.b"))
+        assertTrue(!WidgetSuggest.isWeather("Kalender", "com.cal"))
+    }
+}

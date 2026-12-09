@@ -1,10 +1,10 @@
 package id.shinlaunch.domain
 
 /**
- * Kartu panel. Kartu cuaca sengaja tidak ada: belum ada provider cuaca/API key,
- * dan tidak boleh menampilkan data palsu.
+ * Kartu panel. Kartu WEATHER hanya menampung widget cuaca pilihan pengguna (dari aplikasi cuaca mana pun);
+ * ShinLaunch tidak memanggil API cuaca sendiri dan tidak meminta lokasi.
  */
-enum class CardId { GREETING, CALENDAR, TASKS, SCREEN_TIME, FREQUENT_APPS, INSTALLED_APPS, NEW_ACTIVITY, WIDGETS }
+enum class CardId { GREETING, WEATHER, CALENDAR, TASKS, SCREEN_TIME, FREQUENT_APPS, INSTALLED_APPS, NEW_ACTIVITY, WIDGETS }
 
 data class CardConfig(val id: CardId, val visible: Boolean = true)
 

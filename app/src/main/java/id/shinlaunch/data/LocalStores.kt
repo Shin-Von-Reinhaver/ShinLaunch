@@ -96,4 +96,10 @@ class LocalStores(context: Context) {
 }
 
 @kotlinx.serialization.Serializable
-data class WidgetEntry(val appWidgetId: Int, val provider: String, val heightDp: Int = 160)
+data class WidgetEntry(
+    val appWidgetId: Int,
+    val provider: String,
+    val heightDp: Int = 160,
+    /** "PANEL" = kartu Widget, "WEATHER" = kartu Cuaca. Widget di grid Home disimpan di layout, bukan di sini. */
+    val slot: String = "PANEL",
+)
