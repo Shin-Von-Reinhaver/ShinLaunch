@@ -1,0 +1,60 @@
+package id.shinlaunch.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.*
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import id.shinlaunch.LauncherViewModel
+import id.shinlaunch.Overlay
+import id.shinlaunch.UiEvent
+import java.text.DateFormat
+import java.util.Date
+
+@Composable
+fun LauncherRoot(vm: LauncherViewModel, host: HostActions) {
+    val overlay by vm.overlay.collectAsStateWithLifecycle()
+    val screen by vm.screen.collectAsStateWithLifecycle()
+    val pending by vm.pendingRestore.collectAsStateWithLifecycle()
+    val style = LocalShin.current
+    val snackbar = remember { SnackbarHostState() }
+
+    LaunchedEffect(Unit) {
+        vm.events.collect { if (it is UiEvent.Message) snackbar.showSnackbar(it.text) }
+    }
+    BackHandler(enabled = overlay != Overlay.NONE && screen == null) { vm.closeOverlay() }
+
+    val enterUp: EnterTransition =
+        if (style.reduceMotion) EnterTransition.None
+        else slideInVertically(tween(style.ms(300))) { it / 3 } + fadeIn(tween(style.ms(300)))
+    val exitDown: ExitTransition =
+        if (style.reduceMotion) ExitTransition.None
+        else slideOutVertically(tween(style.ms(220))) { it / 3 } + fadeOut(tween(style.ms(220)))
+    val enterFade: EnterTransition = if (style.reduceMotion) EnterTransition.None else fadeIn(tween(style.ms(250)))
+    val exitFade: ExitTransition = if (style.reduceMotion) ExitTransition.None else fadeOut(tween(style.ms(200)))
+
+    Box(Modifier.fillMaxSize()) {
+        HomeScreen(vm, host)
+        AnimatedVisibility(overlay == Overlay.DRAWER, enter = enterUp, exit = exitDown) { DrawerScreen(vm, host) }
+        AnimatedVisibility(overlay == Overlay.SEARCH, enter = enterFade, exit = exitFade) { SearchScreen(vm, host) }
+        AnimatedVisibility(screen != null, enter = enterFade, exit = exitFade) { SettingsHost(vm, host) }
+        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.systemBars).padding(bottom = 8.dp))
+    }
+
+    pending?.let { b ->
+        AlertDialog(
+            onDismissRequest = { vm.cancelRestore() },
+            title = { Text("Pulihkan backup?") },
+            text = {
+                Text("Backup tertanggal ${DateFormat.getDateTimeInstance().format(Date(b.createdAt))} akan menggantikan layout Home, pengaturan, urutan kartu, dan tugas saat ini. Tindakan ini tidak dapat dibatalkan.")
+            },
+            confirmButton = { TextButton({ vm.confirmRestore() }) { Text("Pulihkan") } },
+            dismissButton = { TextButton({ vm.cancelRestore() }) { Text("Batal") } },
+        )
+    }
+}

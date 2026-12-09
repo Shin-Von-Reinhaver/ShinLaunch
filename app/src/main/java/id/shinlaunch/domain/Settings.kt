@@ -1,0 +1,174 @@
+package id.shinlaunch.domain
+
+enum class ThemeMode { SYSTEM, LIGHT, DARK }
+enum class IconShape { CIRCLE, SQUIRCLE, ROUNDED, SQUARE }
+enum class DrawerSort { NAME, USAGE }
+enum class GestureSlot { SWIPE_UP, SWIPE_DOWN, SWIPE_LEFT, DOUBLE_TAP }
+
+/** Aksi gestur. OPEN_APP membawa argumen kunci komponen, disimpan sebagai "OPEN_APP:pkg/cls". */
+enum class GestureKind { NONE, OPEN_SEARCH, OPEN_DRAWER, OPEN_SETTINGS, OPEN_PANEL, LOCK_SCREEN, OPEN_APP }
+
+data class GestureAction(val kind: GestureKind, val arg: String? = null) {
+    fun encode(): String = if (kind == GestureKind.OPEN_APP && arg != null) "OPEN_APP:$arg" else kind.name
+
+    companion object {
+        fun decode(raw: String?): GestureAction {
+            if (raw == null) return GestureAction(GestureKind.NONE)
+            val kindName = raw.substringBefore(':')
+            val kind = GestureKind.values().firstOrNull { it.name == kindName } ?: return GestureAction(GestureKind.NONE)
+            val arg = if (raw.contains(':')) raw.substringAfter(':').ifEmpty { null } else null
+            return if (kind == GestureKind.OPEN_APP && arg == null) GestureAction(GestureKind.NONE) else GestureAction(kind, arg)
+        }
+    }
+}
+
+data class LauncherSettings(
+    // Tema
+    val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val dynamicColor: Boolean = true,
+    val accentColor: Long = 0xFF3D5AFE,
+    val cardOpacity: Float = 0.92f,
+    val cornerRadiusDp: Int = 20,
+    val customTextColor: Long = 0L,      // 0 = ikuti tema
+    // Grid Home
+    val rows: Int = 5,
+    val cols: Int = 4,
+    val dockSlots: Int = 4,
+    val iconSizeDp: Int = 52,
+    val labelSizeSp: Int = 11,
+    val showLabels: Boolean = true,
+    val iconSpacingDp: Int = 4,
+    val marginStartDp: Int = 8,
+    val marginEndDp: Int = 8,
+    val marginTopDp: Int = 8,
+    val marginBottomDp: Int = 8,
+    val iconShape: IconShape = IconShape.SQUIRCLE,
+    // Folder
+    val folderCols: Int = 3,
+    val folderPreviewCount: Int = 4,     // 4 atau 9
+    // Drawer
+    val drawerSort: DrawerSort = DrawerSort.NAME,
+    val drawerCols: Int = 4,
+    val hiddenApps: Set<String> = emptySet(),
+    val panelApps: List<String> = emptyList(),   // aplikasi pilihan untuk kartu Aplikasi Terpasang
+    // Gestur & animasi
+    val gestures: Map<GestureSlot, GestureAction> = mapOf(
+        GestureSlot.SWIPE_UP to GestureAction(GestureKind.OPEN_DRAWER),
+        GestureSlot.SWIPE_DOWN to GestureAction(GestureKind.OPEN_SEARCH),
+        GestureSlot.SWIPE_LEFT to GestureAction(GestureKind.NONE),
+        GestureSlot.DOUBLE_TAP to GestureAction(GestureKind.NONE),
+    ),
+    val animationSpeed: Float = 1f,      // 0.5 (lambat) .. 2 (cepat)
+    val reduceMotion: Boolean = false,
+    // Panel
+    val displayName: String = "",
+    val agendaRangeWeek: Boolean = false,
+    val agendaCount: Int = 5,
+)
+
+private inline fun <reified E : Enum<E>> enumOf(m: Map<String, String>, k: String, def: E): E =
+    enumValues<E>().firstOrNull { it.name == m[k] } ?: def
+
+/** Konversi pengaturan <-> Map<String,String> (dipakai DataStore dan backup). Toleran terhadap data rusak. */
+object SettingsCodec {
+    fun toMap(s: LauncherSettings): Map<String, String> = buildMap {
+        put("themeMode", s.themeMode.name)
+        put("dynamicColor", s.dynamicColor.toString())
+        put("accentColor", s.accentColor.toString())
+        put("cardOpacity", s.cardOpacity.toString())
+        put("cornerRadiusDp", s.cornerRadiusDp.toString())
+        put("customTextColor", s.customTextColor.toString())
+        put("rows", s.rows.toString())
+        put("cols", s.cols.toString())
+        put("dockSlots", s.dockSlots.toString())
+        put("iconSizeDp", s.iconSizeDp.toString())
+        put("labelSizeSp", s.labelSizeSp.toString())
+        put("showLabels", s.showLabels.toString())
+        put("iconSpacingDp", s.iconSpacingDp.toString())
+        put("marginStartDp", s.marginStartDp.toString())
+        put("marginEndDp", s.marginEndDp.toString())
+        put("marginTopDp", s.marginTopDp.toString())
+        put("marginBottomDp", s.marginBottomDp.toString())
+        put("iconShape", s.iconShape.name)
+        put("folderCols", s.folderCols.toString())
+        put("folderPreviewCount", s.folderPreviewCount.toString())
+        put("drawerSort", s.drawerSort.name)
+        put("drawerCols", s.drawerCols.toString())
+        put("hiddenApps", s.hiddenApps.joinToString(","))
+        put("panelApps", s.panelApps.joinToString(","))
+        for (slot in GestureSlot.values()) put("gesture_${slot.name}", (s.gestures[slot] ?: GestureAction(GestureKind.NONE)).encode())
+        put("animationSpeed", s.animationSpeed.toString())
+        put("reduceMotion", s.reduceMotion.toString())
+        put("displayName", s.displayName)
+        put("agendaRangeWeek", s.agendaRangeWeek.toString())
+        put("agendaCount", s.agendaCount.toString())
+    }
+
+    fun fromMap(m: Map<String, String>): LauncherSettings {
+        val d = LauncherSettings()
+        fun int(k: String, def: Int, lo: Int, hi: Int) = (m[k]?.toIntOrNull() ?: def).coerceIn(lo, hi)
+        fun flt(k: String, def: Float, lo: Float, hi: Float) = (m[k]?.toFloatOrNull() ?: def).coerceIn(lo, hi)
+        fun bool(k: String, def: Boolean) = m[k]?.toBooleanStrictOrNull() ?: def
+        val gestures = GestureSlot.values().associateWith { slot ->
+            m["gesture_${slot.name}"]?.let { GestureAction.decode(it) } ?: d.gestures[slot] ?: GestureAction(GestureKind.NONE)
+        }
+        return LauncherSettings(
+            themeMode = enumOf(m, "themeMode", d.themeMode),
+            dynamicColor = bool("dynamicColor", d.dynamicColor),
+            accentColor = m["accentColor"]?.toLongOrNull() ?: d.accentColor,
+            cardOpacity = flt("cardOpacity", d.cardOpacity, 0.3f, 1f),
+            cornerRadiusDp = int("cornerRadiusDp", d.cornerRadiusDp, 0, 36),
+            customTextColor = m["customTextColor"]?.toLongOrNull() ?: d.customTextColor,
+            rows = int("rows", d.rows, 3, 8),
+            cols = int("cols", d.cols, 3, 7),
+            dockSlots = int("dockSlots", d.dockSlots, 3, 6),
+            iconSizeDp = int("iconSizeDp", d.iconSizeDp, 32, 80),
+            labelSizeSp = int("labelSizeSp", d.labelSizeSp, 8, 16),
+            showLabels = bool("showLabels", d.showLabels),
+            iconSpacingDp = int("iconSpacingDp", d.iconSpacingDp, 0, 24),
+            marginStartDp = int("marginStartDp", d.marginStartDp, 0, 48),
+            marginEndDp = int("marginEndDp", d.marginEndDp, 0, 48),
+            marginTopDp = int("marginTopDp", d.marginTopDp, 0, 96),
+            marginBottomDp = int("marginBottomDp", d.marginBottomDp, 0, 96),
+            iconShape = enumOf(m, "iconShape", d.iconShape),
+            folderCols = int("folderCols", d.folderCols, 2, 5),
+            folderPreviewCount = if (m["folderPreviewCount"] == "9") 9 else 4,
+            drawerSort = enumOf(m, "drawerSort", d.drawerSort),
+            drawerCols = int("drawerCols", d.drawerCols, 3, 6),
+            hiddenApps = m["hiddenApps"].orEmpty().split(",").filter { it.isNotBlank() }.toSet(),
+            panelApps = m["panelApps"].orEmpty().split(",").filter { it.isNotBlank() }.distinct(),
+            gestures = gestures,
+            animationSpeed = flt("animationSpeed", d.animationSpeed, 0.5f, 2f),
+            reduceMotion = bool("reduceMotion", d.reduceMotion),
+            displayName = m["displayName"].orEmpty(),
+            agendaRangeWeek = bool("agendaRangeWeek", d.agendaRangeWeek),
+            agendaCount = int("agendaCount", d.agendaCount, 1, 10),
+        )
+    }
+}
+
+data class ThemePreset(val name: String, val mode: ThemeMode, val accent: Long, val cardOpacity: Float, val cornerRadiusDp: Int)
+
+object ThemePresets {
+    val all = listOf(
+        ThemePreset("Biru Shin", ThemeMode.SYSTEM, 0xFF3D5AFE, 0.92f, 20),
+        ThemePreset("Hutan Malam", ThemeMode.DARK, 0xFF2E7D32, 0.85f, 16),
+        ThemePreset("Senja", ThemeMode.LIGHT, 0xFFEF6C00, 0.95f, 28),
+        ThemePreset("Ungu Kaca", ThemeMode.DARK, 0xFF7C4DFF, 0.60f, 24),
+        ThemePreset("Tegas", ThemeMode.LIGHT, 0xFF212121, 1.0f, 4),
+    )
+
+    fun apply(s: LauncherSettings, p: ThemePreset) = s.copy(
+        themeMode = p.mode, accentColor = p.accent, cardOpacity = p.cardOpacity,
+        cornerRadiusDp = p.cornerRadiusDp, dynamicColor = false,
+    )
+
+    /** Reset hanya bagian tema; grid, gestur, dan lainnya dipertahankan. */
+    fun resetTheme(s: LauncherSettings): LauncherSettings {
+        val d = LauncherSettings()
+        return s.copy(
+            themeMode = d.themeMode, dynamicColor = d.dynamicColor, accentColor = d.accentColor,
+            cardOpacity = d.cardOpacity, cornerRadiusDp = d.cornerRadiusDp, customTextColor = d.customTextColor,
+        )
+    }
+}
