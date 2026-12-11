@@ -7,7 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -30,7 +30,7 @@ fun SearchScreen(vm: LauncherViewModel, host: HostActions) {
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background.copy(alpha = style.settings.cardOpacity)) {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars).imePadding()) {
             Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton({ vm.closeOverlay() }) { Icon(Icons.Default.ArrowBack, "Tutup pencarian") }
+                IconButton({ vm.closeOverlay() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Tutup pencarian") }
                 OutlinedTextField(
                     value = query, onValueChange = { vm.onSearchQuery(it) }, singleLine = true,
                     placeholder = { Text("Cari aplikasi, kontak, pengaturan, atau alamat web") },
