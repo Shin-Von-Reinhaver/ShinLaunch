@@ -126,6 +126,20 @@ object LayoutOps {
         return place(l, item, grid, preferredPage)
     }
 
+    /** Widget hasil restore: ditaruh di posisi semula bila masih kosong, jika tidak di area kosong pertama. */
+    fun addWidgetAt(
+        l: HomeLayout, appWidgetId: Int, provider: String, page: Int, row: Int, col: Int,
+        spanCols: Int, spanRows: Int, grid: GridSpec, newId: () -> String = { UUID.randomUUID().toString() },
+    ): HomeLayout {
+        val sc = spanCols.coerceIn(1, grid.cols)
+        val sr = spanRows.coerceIn(1, grid.rows)
+        if (page in 0 until l.pageCount && rectFree(l, page, row, col, sr, sc, grid)) {
+            val item = HomeItem(newId(), ItemType.WIDGET, page, row, col, component = provider, spanCols = sc, spanRows = sr, appWidgetId = appWidgetId)
+            return l.copy(items = l.items + item)
+        }
+        return addWidget(l, appWidgetId, provider, sc, sr, grid, preferredPage = page.coerceAtLeast(0), newId = newId)
+    }
+
     /** Mengubah ukuran widget; jika tidak muat di tempatnya, dicari posisi bebas di halaman yang sama. */
     fun resizeWidget(l: HomeLayout, id: String, spanCols: Int, spanRows: Int, grid: GridSpec): HomeLayout {
         val w = l.items.firstOrNull { it.id == id && it.type == ItemType.WIDGET } ?: return l

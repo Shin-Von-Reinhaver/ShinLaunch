@@ -277,15 +277,6 @@ class TimeFormatTest {
     }
 }
 
-class AccountTest {
-    @Test fun localOnlyIsHonest() {
-        val auth = LocalOnlyAuth()
-        assertTrue(!auth.isAvailable)
-        assertEquals(AccountState.LocalOnly, auth.state)
-        assertEquals(SyncStatus.NotAvailable, NoSync().status)
-    }
-}
-
 class WidgetLayoutTest {
     private val grid = GridSpec(rows = 4, cols = 4, dockSlots = 4)
     private var n = 0
@@ -401,5 +392,69 @@ class WidgetSuggestTest {
         assertTrue(WidgetSuggest.isWeather("Clock", "com.google.android.apps.weather"))
         assertTrue(WidgetSuggest.isWeather("Forecast 4x2", "a.b"))
         assertTrue(!WidgetSuggest.isWeather("Kalender", "com.cal"))
+    }
+}
+
+class SyncMathTest {
+    @Test fun decisions() {
+        assertEquals(SyncDecision.UPLOAD, SyncMath.decide(null, 0, 5, 0))           // belum ada di cloud
+        assertEquals(SyncDecision.CONFLICT, SyncMath.decide(100, 0, 5, 0))          // perangkat baru, cloud sudah ada
+        assertEquals(SyncDecision.NOTHING, SyncMath.decide(100, 100, 50, 60))       // tidak ada yang berubah
+        assertEquals(SyncDecision.UPLOAD, SyncMath.decide(100, 100, 70, 60))        // hanya lokal berubah
+        assertEquals(SyncDecision.DOWNLOAD, SyncMath.decide(200, 100, 50, 60))      // hanya cloud berubah
+        assertEquals(SyncDecision.CONFLICT, SyncMath.decide(200, 100, 70, 60))      // keduanya berubah
+    }
+
+    @Test fun rfc3339() {
+        assertEquals(1_000L, SyncMath.parseRfc3339("1970-01-01T00:00:01.000Z"))
+        assertEquals(0L, SyncMath.parseRfc3339("bukan waktu"))
+        assertEquals(0L, SyncMath.parseRfc3339(null))
+    }
+}
+
+class ProfileLogicTest {
+    @Test fun displayNamePriority() {
+        val g = AccountState.SignedIn("Budi G", "b@x.id", null)
+        assertEquals("Shin", ProfileLogic.displayName(" Shin ", g))
+        assertEquals("Budi G", ProfileLogic.displayName("", g))
+        assertEquals(Greeting.DEFAULT_NAME, ProfileLogic.displayName("  ", AccountState.LocalOnly))
+    }
+
+    @Test fun initialsAndClamp() {
+        assertEquals("S", ProfileLogic.initial("shin"))
+        assertEquals("1", ProfileLogic.initial("  1abc"))
+        assertEquals("?", ProfileLogic.initial("  "))
+        assertEquals(ProfileLogic.MAX_NAME, ProfileLogic.clampName("x".repeat(100)).length)
+    }
+
+    @Test fun profileSettingsRoundTrip() {
+        val s = LauncherSettings(displayName = "Shin", profileStatus = "Sedang fokus", avatarColor = 0xFF00897B, autoSync = true)
+        assertEquals(s, SettingsCodec.fromMap(SettingsCodec.toMap(s)))
+    }
+}
+
+class WidgetRestoreTest {
+    private val grid = GridSpec(4, 4, 4)
+    private var n = 0
+    private fun id() = "r${n++}"
+
+    @Test fun restoredWidgetKeepsPositionWhenFree() {
+        val l = LayoutOps.addWidgetAt(HomeLayout(), 9, "p/W", 0, 2, 1, 2, 2, grid, ::id)
+        val w = l.items.single()
+        assertEquals(Triple(0, 2, 1), Triple(w.page, w.row, w.col))
+    }
+
+    @Test fun restoredWidgetFallsBackWhenOccupied() {
+        var l = LayoutOps.addApp(HomeLayout(), "a/b", grid, newId = ::id) // (0,0)
+        l = LayoutOps.addWidgetAt(l, 9, "p/W", 0, 0, 0, 2, 2, grid, ::id)
+        val w = l.items.first { it.type == ItemType.WIDGET }
+        assertTrue(!(w.row == 0 && w.col == 0))
+        assertEquals(2, w.spanCols)
+    }
+
+    @Test fun widgetBackupsFromLayout() {
+        val l = LayoutOps.addWidget(HomeLayout(), 1, "p/W", 2, 1, grid, newId = ::id)
+        val b = WidgetBackups.fromLayout(l).single()
+        assertEquals(WidgetBackup("p/W", "HOME", 0, 0, 0, 2, 1), b)
     }
 }

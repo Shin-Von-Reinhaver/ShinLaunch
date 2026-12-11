@@ -53,7 +53,7 @@ fun PanelScreen(vm: LauncherViewModel, host: HostActions) {
         ),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item { PanelHeader(vm, now) }
+        item { PanelHeader(vm, host, now) }
         items(PanelCards.visibleOrdered(cards), key = { it.name }) { id ->
             when (id) {
                 CardId.GREETING -> GreetingCard(vm, now, settings.displayName)
@@ -87,13 +87,15 @@ private fun CardShell(content: @Composable ColumnScope.() -> Unit) {
 }
 
 @Composable
-private fun PanelHeader(vm: LauncherViewModel, nowMillis: Long) {
+private fun PanelHeader(vm: LauncherViewModel, host: HostActions, nowMillis: Long) {
     val settings by vm.settings.collectAsStateWithLifecycle()
+    val account by vm.account.collectAsStateWithLifecycle()
+    val avatar by vm.avatar.collectAsStateWithLifecycle()
+    val sync by vm.syncStatus.collectAsStateWithLifecycle()
     val fmt = remember { DateTimeFormatter.ofPattern("HH:mm") }
     val time = fmt.format(Instant.ofEpochMilli(nowMillis).atZone(ZoneId.systemDefault()))
-    val name = settings.displayName.ifBlank { Greeting.DEFAULT_NAME }
-    val account = vm.auth.state
-    var loginInfo by remember { mutableStateOf(false) }
+    val name = ProfileLogic.displayName(settings.displayName, account)
+    var menu by remember { mutableStateOf(false) }
     CardShell {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(time, style = MaterialTheme.typography.displaySmall)
@@ -103,34 +105,34 @@ private fun PanelHeader(vm: LauncherViewModel, nowMillis: Long) {
         }
         Spacer(Modifier.height(8.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                Modifier.size(48.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary),
-                contentAlignment = Alignment.Center,
-            ) { Text(name.first().uppercase(), color = MaterialTheme.colorScheme.onPrimary, style = MaterialTheme.typography.titleMedium) }
+            // Ketuk foto profil: menu cepat (profil, ganti foto, login/sinkron).
+            Box {
+                Avatar(name, avatar, avatarColorOf(settings), 52.dp, Modifier.clickable(onClickLabel = "Buka menu profil") { menu = true })
+                DropdownMenu(menu, { menu = false }) {
+                    DropdownMenuItem({ Text("Profil saya") }, { menu = false; vm.openSettings(SettingsScreen.PROFILE) })
+                    DropdownMenuItem({ Text("Ganti foto") }, { menu = false; host.pickAvatar() })
+                    if (account is AccountState.SignedIn) {
+                        DropdownMenuItem({ Text("Sinkronkan sekarang") }, { menu = false; vm.syncNow() })
+                    } else {
+                        DropdownMenuItem({ Text("Login dengan Google") }, { menu = false; if (vm.googleConfigured) vm.signInWithGoogle() else vm.openSettings(SettingsScreen.PROFILE) })
+                    }
+                    DropdownMenuItem({ Text("Pengaturan") }, { menu = false; vm.openSettings() })
+                }
+            }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                when (account) {
-                    is AccountState.SignedIn -> { Text(account.displayName); Text(account.email, style = MaterialTheme.typography.bodySmall) }
-                    AccountState.LocalOnly -> {
-                        Text(name, style = MaterialTheme.typography.titleSmall)
-                        Text("Mode lokal • belum masuk", style = MaterialTheme.typography.bodySmall)
-                    }
+                Text(name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                val sub = when (val a = account) {
+                    is AccountState.SignedIn -> a.email
+                    AccountState.LocalOnly -> settings.profileStatus.ifBlank { "Mode lokal • belum masuk" }
                 }
-                Text(
-                    if (vm.sync.isAvailable) "Sinkronisasi: ${vm.sync.status}" else "Sinkronisasi tidak tersedia",
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Text(sub, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(syncLabel(sync, nowMillis), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            if (!vm.auth.isAvailable) TextButton({ loginInfo = true }) { Text("Login dengan Google") }
+            if (account is AccountState.LocalOnly) {
+                TextButton({ if (vm.googleConfigured) vm.signInWithGoogle() else vm.openSettings(SettingsScreen.PROFILE) }) { Text("Login") }
+            }
         }
-    }
-    if (loginInfo) {
-        AlertDialog(
-            onDismissRequest = { loginInfo = false },
-            title = { Text("Login Google belum tersedia") },
-            text = { Text("Login Google belum dikonfigurasi di build ini (butuh proyek Google Cloud/Firebase dan akses ke layanan Google). ShinLaunch tetap berfungsi penuh tanpa login; pengaturan dapat dicadangkan ke file lewat Pengaturan > Backup.") },
-            confirmButton = { TextButton({ loginInfo = false }) { Text("Mengerti") } },
-        )
     }
 }
 
