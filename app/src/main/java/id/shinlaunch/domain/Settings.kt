@@ -63,6 +63,9 @@ data class LauncherSettings(
     val reduceMotion: Boolean = false,
     // Panel
     val displayName: String = "",
+    val profileStatus: String = "",
+    val avatarColor: Long = 0L,          // 0 = ikuti warna aksen
+    val autoSync: Boolean = false,       // unggah perubahan otomatis saat aplikasi dibuka (setelah login)
     val agendaRangeWeek: Boolean = false,
     val agendaCount: Int = 5,
 )
@@ -102,6 +105,9 @@ object SettingsCodec {
         put("animationSpeed", s.animationSpeed.toString())
         put("reduceMotion", s.reduceMotion.toString())
         put("displayName", s.displayName)
+        put("profileStatus", s.profileStatus)
+        put("avatarColor", s.avatarColor.toString())
+        put("autoSync", s.autoSync.toString())
         put("agendaRangeWeek", s.agendaRangeWeek.toString())
         put("agendaCount", s.agendaCount.toString())
     }
@@ -143,7 +149,10 @@ object SettingsCodec {
             gestures = gestures,
             animationSpeed = flt("animationSpeed", d.animationSpeed, 0.5f, 2f),
             reduceMotion = bool("reduceMotion", d.reduceMotion),
-            displayName = m["displayName"].orEmpty(),
+            displayName = m["displayName"].orEmpty().take(ProfileLogic.MAX_NAME),
+            profileStatus = m["profileStatus"].orEmpty().take(ProfileLogic.MAX_STATUS),
+            avatarColor = m["avatarColor"]?.toLongOrNull() ?: d.avatarColor,
+            autoSync = bool("autoSync", d.autoSync),
             agendaRangeWeek = bool("agendaRangeWeek", d.agendaRangeWeek),
             agendaCount = int("agendaCount", d.agendaCount, 1, 10),
         )

@@ -39,6 +39,7 @@ fun SettingsHost(vm: LauncherViewModel, host: HostActions) {
     BackHandler { if (s == SettingsScreen.ROOT) vm.closeSettings() else vm.openSettings(SettingsScreen.ROOT) }
     val title = when (s) {
         SettingsScreen.ROOT -> "Pengaturan ShinLaunch"
+        SettingsScreen.PROFILE -> "Profil dan akun"
         SettingsScreen.GRID -> "Grid, ikon, dan folder"
         SettingsScreen.THEME -> "Tema"
         SettingsScreen.GESTURES -> "Gestur"
@@ -64,6 +65,7 @@ fun SettingsHost(vm: LauncherViewModel, host: HostActions) {
         Column(Modifier.padding(pad).verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
             when (s) {
                 SettingsScreen.ROOT -> RootSettings(vm)
+                SettingsScreen.PROFILE -> ProfileSettings(vm, host)
                 SettingsScreen.GRID -> GridSettings(vm)
                 SettingsScreen.THEME -> ThemeSettings(vm)
                 SettingsScreen.GESTURES -> GestureSettings(vm)
@@ -159,6 +161,7 @@ private fun ColorRow(title: String, selected: Long, onSelect: (Long) -> Unit) {
 
 @Composable
 private fun RootSettings(vm: LauncherViewModel) {
+    NavRow("Profil dan akun", "Foto, nama, login Google, sinkronisasi") { vm.openSettings(SettingsScreen.PROFILE) }
     NavRow("Grid, ikon, dan folder", "Baris/kolom, dock, ukuran, jarak, margin, bentuk ikon") { vm.openSettings(SettingsScreen.GRID) }
     NavRow("Tema", "Terang/gelap, warna aksen, transparansi, preset") { vm.openSettings(SettingsScreen.THEME) }
     NavRow("Gestur", "Geser atas/bawah/kiri, ketuk dua kali") { vm.openSettings(SettingsScreen.GESTURES) }
@@ -389,6 +392,14 @@ private fun PermissionSettings(vm: LauncherViewModel, host: HostActions) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     LaunchedEffect(Unit) { vm.refreshAccess() }
     Text("Semua akses bersifat opsional; launcher tetap berfungsi tanpanya. Anda dapat mencabutnya kapan saja di pengaturan sistem. Beberapa akses dibuka lewat layar pengaturan Android, karena sistem tidak mengizinkan aplikasi mengaktifkannya sendiri.", Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium)
+    Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+        Text("Tombol Akses Notifikasi atau Aksesibilitas berwarna abu-abu / tidak bisa diaktifkan?", style = MaterialTheme.typography.titleSmall)
+        Text(
+            "Android 13+ memblokir akses khusus untuk aplikasi yang dipasang di luar Play Store (setelan terbatas). Perbaikannya: buka Info aplikasi ShinLaunch > ketuk ⋮ (titik tiga kanan atas) > Izinkan setelan terbatas, lalu aktifkan lagi aksesnya.",
+            style = MaterialTheme.typography.bodySmall,
+        )
+        TextButton({ vm.openOwnAppInfo() }) { Text("Buka info aplikasi ShinLaunch") }
+    }
     Header("Akses khusus sistem")
     AccessRow(
         "Akses Notifikasi", "Untuk badge jumlah notifikasi di ikon. Hanya menghitung notifikasi per aplikasi; judul dan isi tidak dibaca atau disimpan.",

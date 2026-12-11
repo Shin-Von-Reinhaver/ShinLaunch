@@ -24,6 +24,7 @@ fun LauncherRoot(vm: LauncherViewModel, host: HostActions) {
     val badges by vm.badges.collectAsStateWithLifecycle()
     val showPrompt by vm.showAccessPrompt.collectAsStateWithLifecycle()
     val access by vm.access.collectAsStateWithLifecycle()
+    val syncPrompt by vm.syncPrompt.collectAsStateWithLifecycle()
     val style = LocalShin.current
     val snackbar = remember { SnackbarHostState() }
 
@@ -69,6 +70,10 @@ fun LauncherRoot(vm: LauncherViewModel, host: HostActions) {
                         Text("Layanan Aksesibilitas minimal: hanya menjalankan tindakan global saat Anda melakukan gestur; tidak membaca isi layar.", style = MaterialTheme.typography.bodySmall)
                         TextButton({ vm.openAccessibilitySettings() }) { Text("Aktifkan Aksesibilitas") }
                     }
+                    if (!access.notifications || !access.accessibility) {
+                        Text("Tombol di pengaturan sistem abu-abu? Buka Info aplikasi ShinLaunch > ⋮ > Izinkan setelan terbatas (Android 13+).", style = MaterialTheme.typography.bodySmall)
+                        TextButton({ vm.openOwnAppInfo() }) { Text("Buka info aplikasi") }
+                    }
                     if (access.notifications && access.accessibility) Text("Semua akses sudah aktif.")
                 }
             },
@@ -85,6 +90,26 @@ fun LauncherRoot(vm: LauncherViewModel, host: HostActions) {
             },
             confirmButton = { TextButton({ vm.confirmRestore() }) { Text("Pulihkan") } },
             dismissButton = { TextButton({ vm.cancelRestore() }) { Text("Batal") } },
+        )
+    }
+
+    syncPrompt?.let { p ->
+        AlertDialog(
+            onDismissRequest = { vm.cancelSyncPrompt() },
+            title = { Text(if (p.conflict) "Data di perangkat dan cloud berbeda" else "Data cloud lebih baru") },
+            text = {
+                Text(
+                    "Cadangan di Google Drive Anda tertanggal ${DateFormat.getDateTimeInstance().format(Date(p.cloudModified))}. " +
+                        "Pilih data yang dipakai; data yang tidak dipilih akan ditimpa. Widget dipasang ulang setelah data cloud diterapkan.",
+                )
+            },
+            confirmButton = { TextButton({ vm.resolveSync(true) }) { Text("Pakai data cloud") } },
+            dismissButton = {
+                Row {
+                    TextButton({ vm.resolveSync(false) }) { Text("Pakai perangkat ini") }
+                    TextButton({ vm.cancelSyncPrompt() }) { Text("Batal") }
+                }
+            },
         )
     }
 }

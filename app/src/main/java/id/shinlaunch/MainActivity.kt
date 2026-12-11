@@ -11,12 +11,15 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
+import id.shinlaunch.domain.WidgetBackup
+import id.shinlaunch.platform.GoogleAuth
 import id.shinlaunch.platform.WidgetController
 import id.shinlaunch.ui.HostActions
 import id.shinlaunch.ui.LauncherRoot
@@ -31,6 +34,16 @@ class MainActivity : ComponentActivity() {
     private var pendingWidgetId = -1
     private var pendingProvider: AppWidgetProviderInfo? = null
     private var pendingTarget = WidgetTarget.PANEL
+    private var pendingRestoreItem: WidgetBackup? = null
+    private lateinit var googleAuth: GoogleAuth
+    private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
+
+    private val consentLauncher = registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { r ->
+        if (::googleAuth.isInitialized) googleAuth.onConsentResult(r.resultCode == RESULT_OK, r.data)
+    }
+    private val avatarPicker = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) vm.setAvatar(uri)
+    }
 
     private val bindLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
         val p = pendingProvider ?: return@registerForActivityResult
@@ -56,12 +69,16 @@ class MainActivity : ComponentActivity() {
             createWidgetView = { vm.widgetController.createView(this, it) },
             createBackup = { createDoc.launch("shinlaunch-backup.json") },
             restoreBackup = { openDoc.launch(arrayOf("*/*")) },
+            pickAvatar = { avatarPicker.launch("image/*") },
             pickWallpaper = { safeStart(Intent.createChooser(Intent(Intent.ACTION_SET_WALLPAPER), "Pilih wallpaper")) },
         )
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        googleAuth = GoogleAuth(this) { sender -> consentLauncher.launch(IntentSenderRequest.Builder(sender).build()) }
+        vm.google = googleAuth
+        lifecycleScope.launch { vm.widgetRestoreRequests.collect { restoreNextWidget() } }
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
@@ -79,6 +96,12 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         vm.widgetController.startListening()
+        vm.autoSyncIfEnabled()
+    }
+
+    override fun onDestroy() {
+        if (vm.google === googleAuth) vm.google = null
+        super.onDestroy()
     }
 
     override fun onStop() {
@@ -132,6 +155,12 @@ class MainActivity : ComponentActivity() {
 
     private fun finishWidget(id: Int, p: AppWidgetProviderInfo) {
         val provider = p.provider.flattenToString()
+        val restore = pendingRestoreItem
+        if (restore != null) {
+            if (restore.slot == "HOME") vm.restoreHomeWidget(id, restore) else vm.restorePanelWidget(id, restore)
+            clearPending()
+            return
+        }
         when (pendingTarget) {
             WidgetTarget.HOME -> vm.addHomeWidget(id, provider, p.minWidth, p.minHeight)
             WidgetTarget.WEATHER -> vm.setWeatherWidget(id, provider)
@@ -140,7 +169,26 @@ class MainActivity : ComponentActivity() {
         clearPending()
     }
 
-    private fun clearPending() { pendingWidgetId = -1; pendingProvider = null }
+    private fun clearPending() {
+        pendingWidgetId = -1
+        pendingProvider = null
+        pendingRestoreItem = null
+        mainHandler.post { restoreNextWidget() } // lanjut ke widget berikutnya dari restore (jika ada)
+    }
+
+    /** Memasang ulang widget hasil restore satu per satu: bind (izin sistem bila perlu) -> konfigurasi -> taruh di posisi semula. */
+    private fun restoreNextWidget() {
+        if (pendingProvider != null) return // masih ada proses pemasangan widget
+        val next = vm.nextWidgetRestore() ?: return
+        val info = vm.widgetController.providers().firstOrNull { it.provider.flattenToString() == next.provider }
+        if (info == null) {
+            vm.emit("Widget ${next.provider.substringAfterLast('.')} tidak tersedia di perangkat ini, dilewati")
+            restoreNextWidget()
+            return
+        }
+        pendingRestoreItem = next
+        addWidget(info, WidgetTarget.PANEL) // target diabaikan saat pendingRestoreItem terisi
+    }
 
     @Deprecated("Dipakai oleh AppWidgetHost.startAppWidgetConfigureActivityForResult")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {

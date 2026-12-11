@@ -4,9 +4,8 @@ Launcher Android independen (Kotlin + Jetpack Compose) dengan identitas visual s
 dock, folder, app drawer, pencarian global, panel produktivitas (swipe kiri→kanan dari Home pertama), dan kustomisasi mendalam.
 ShinLaunch **tidak berafiliasi** dengan Microsoft maupun Nova Launcher; tidak ada logo, nama, ikon, atau aset mereka yang dipakai.
 
-> **Status: v0.1.0, belum pernah dibangun (build) atau dijalankan di perangkat.**
-> Kode ditulis di lingkungan tanpa Android SDK/Gradle. Yang sudah benar-benar diuji hanyalah logika murni Kotlin
-> (lihat "Pengujian"). Harapkan beberapa error kompilasi kecil pada build pertama.
+> **Status: v0.2.0. Dibangun dan diuji di GitHub Actions (lihat tab Actions dan "Pengujian"); belum pernah dijalankan di perangkat nyata.**
+> APK debug hasil build CI tersedia sebagai artifact `shinlaunch-debug` pada setiap run.
 
 ## Menjalankan
 1. Android Studio Koala+ (atau JDK 17 + Android SDK 34), buka folder ini.
@@ -40,18 +39,23 @@ animasi + Reduce Motion, backup/restore file dengan validasi + konfirmasi, reset
 - **Panel notifikasi, pengaturan cepat, kunci layar lewat gestur**: memakai layanan Aksesibilitas minimal (`performGlobalAction`; tanpa event, tanpa membaca isi layar).
   Kunci layar juga bisa lewat Device Admin (force-lock).
 - **Panel** dengan kartu yang bisa diurut/disembunyikan: sapaan, cuaca (widget), agenda, tugas lokal, waktu layar, sering digunakan, aplikasi pilihan, aktivitas baru, widget.
+- **Profil kustom tanpa login**: foto dari galeri (dipotong persegi, disimpan privat), nama, status singkat, warna avatar. Ketuk foto di Panel untuk menu cepat
+  (profil, ganti foto, login/sinkron); ketuk foto di halaman Profil untuk mengubahnya.
+- **Login Google (opsional)** lewat Credential Manager, lalu **sinkronisasi** pengaturan, urutan kartu, layout, tugas, dan rencana widget ke Google Drive pengguna
+  (folder data aplikasi). Konflik selalu ditanyakan; token tidak disimpan. Keluar tidak menghapus data/backup lokal.
+- **Widget ikut backup/sinkron sebagai rencana**: setelah restore, widget dipasang ulang satu per satu (sistem bisa meminta izin bind/konfigurasi) dan kembali ke posisi semula bila masih kosong.
 - **Izin dan akses**: satu layar yang menampilkan status semua akses dan tombol untuk mengaktifkannya; pada pemakaian pertama ada dialog penjelasan yang bisa dilewati.
 
 Akses khusus (Akses Notifikasi, Aksesibilitas, Usage Access, Device Admin) hanya bisa diaktifkan pengguna lewat layar pengaturan Android; aplikasi tidak bisa mengaktifkannya sendiri.
+Pada Android 13+ untuk aplikasi di luar Play Store, tombolnya mungkin abu-abu: buka Info aplikasi ShinLaunch > ⋮ (kanan atas) > **Izinkan setelan terbatas**, lalu ulangi (ada tombol pintasan di Izin dan akses).
 Izin runtime (Kalender, Kontak) diminta saat pengguna menekan tombol izin di kartu/pencarian terkait. Catatan: Google Play membatasi pemakaian layanan Aksesibilitas
 untuk selain keperluan aksesibilitas; ini relevan hanya jika aplikasi dipublikasikan di sana.
 
 ## Belum ada / dibatasi
 | Hal | Alasan |
 |---|---|
-| Login Google & sinkronisasi | Butuh proyek Google Cloud/Firebase + backend. Hanya ada antarmuka `AuthRepository`/`SyncRepository` dan implementasi lokal; UI menampilkan "mode lokal". |
-| Icon pack | Belum diimplementasikan (bentuk ikon/mask sudah ada). |
-| Widget ikut backup | Tidak: ID widget khusus perangkat. Setelah restore, widget perlu ditambahkan ulang. |
+| Login Google & sinkronisasi | Kode sudah ada, tetapi butuh Client ID dari proyek Google Cloud Anda: ikuti `docs/GOOGLE_SETUP.md`. Sebelum itu aplikasi berjalan dalam mode lokal dengan profil kustom. |
+| Icon pack | Dilewati sesuai permintaan (bentuk ikon/mask tetap tersedia). |
 | Wallpaper dari galeri | Memakai pemilih wallpaper resmi Android (Tekan lama > Ganti wallpaper). |
 | "Salin fitur 100%" | Tidak dilakukan untuk kode/aset/desain Nova & Microsoft Launcher (hak cipta/merek); fungsi setara dibangun dengan implementasi dan desain sendiri. |
 

@@ -12,13 +12,14 @@ import id.shinlaunch.data.LocalStores
 import id.shinlaunch.data.WidgetEntry
 import id.shinlaunch.domain.*
 import id.shinlaunch.platform.*
+import androidx.compose.ui.graphics.ImageBitmap
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 
 enum class Overlay { NONE, DRAWER, SEARCH }
 
-enum class SettingsScreen { ROOT, GRID, THEME, GESTURES, DRAWER, PANEL, ANIMATION, PERMISSIONS, BACKUP, ABOUT }
+enum class SettingsScreen { ROOT, PROFILE, GRID, THEME, GESTURES, DRAWER, PANEL, ANIMATION, PERMISSIONS, BACKUP, ABOUT }
 
 sealed interface UiEvent {
     data object GoHome : UiEvent
@@ -44,6 +45,9 @@ data class AccessStatus(
     val contacts: Boolean = false,
 )
 
+/** Pilihan pengguna saat data cloud berbeda dengan data di perangkat. */
+data class SyncPrompt(val backup: BackupFile, val cloudModified: Long, val conflict: Boolean, val fileId: String)
+
 data class ScreenTime(val totalMillis: Long, val top: List<UsageEntry>)
 
 data class SearchResults(
@@ -62,8 +66,27 @@ class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
     val calendarRepo = CalendarRepository(app)
     val contactsRepo = ContactsRepository(app)
     val widgetController = WidgetController(app)
-    val auth: AuthRepository = LocalOnlyAuth()
-    val sync: SyncRepository = NoSync()
+    val profileRepo = ProfileRepository(app)
+    private val drive = DriveClient()
+    private val acct = app.getSharedPreferences("shin_account", 0)
+
+    /** Jembatan ke API Google yang butuh Activity; diisi MainActivity. */
+    @Volatile var google: GoogleBridge? = null
+    val googleConfigured: Boolean get() = GoogleConfig.isConfigured
+
+    private val _account = MutableStateFlow<AccountState>(loadAccount())
+    val account: StateFlow<AccountState> = _account
+    private val _syncStatus = MutableStateFlow<SyncStatus>(if (_account.value is AccountState.SignedIn) SyncStatus.Idle else SyncStatus.NotAvailable)
+    val syncStatus: StateFlow<SyncStatus> = _syncStatus
+    private val _avatar = MutableStateFlow<ImageBitmap?>(null)
+    val avatar: StateFlow<ImageBitmap?> = _avatar
+    private val _syncPrompt = MutableStateFlow<SyncPrompt?>(null)
+    val syncPrompt: StateFlow<SyncPrompt?> = _syncPrompt
+    private var autoSyncDone = false
+
+    // Widget yang menunggu dipasang ulang setelah restore/sinkronisasi (dikerjakan MainActivity satu per satu).
+    private val widgetRestoreQueue = ArrayDeque<WidgetBackup>()
+    val widgetRestoreRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     private val prefs = app.getSharedPreferences("shin_state", 0)
 
     val settings: StateFlow<LauncherSettings> =
@@ -127,6 +150,7 @@ class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
             _layout.value = stores.layout.read()
             _tasks.value = stores.tasks.read()
             _widgets.value = stores.widgets.read()
+            _avatar.value = profileRepo.load()
             refreshApps()
             _loaded.value = true
             refreshPanel()
@@ -188,8 +212,11 @@ class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
         return l
     }
 
+    private fun touchLocal() { acct.edit().putLong("local_modified", System.currentTimeMillis()).apply() }
+
     private fun setLayout(new: HomeLayout) {
         if (new == _layout.value) return
+        touchLocal()
         _layout.value = new
         viewModelScope.launch { stores.layout.write(new) }
     }
@@ -246,12 +273,13 @@ class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
     fun updateSettings(t: (LauncherSettings) -> LauncherSettings) {
         viewModelScope.launch {
             stores.settings.update(t)
+            touchLocal()
             val s = stores.settings.settings.first()
             mutateLayout { LayoutOps.trimPages(LayoutOps.fit(it, gridSpec(s))) }
         }
     }
 
-    fun setCards(c: List<CardConfig>) { viewModelScope.launch { stores.settings.setCards(c) } }
+    fun setCards(c: List<CardConfig>) { touchLocal(); viewModelScope.launch { stores.settings.setCards(c) } }
     fun moveCard(id: CardId, delta: Int) = setCards(PanelCards.move(cards.value, id, delta))
     fun setCardVisible(id: CardId, v: Boolean) = setCards(PanelCards.setVisible(cards.value, id, v))
 
@@ -270,6 +298,147 @@ class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
             emit("Pengaturan dan layout dikembalikan ke bawaan")
         }
     }
+
+    // ---------- Profil dan akun ----------
+
+    private fun loadAccount(): AccountState {
+        val email = acct.getString("email", null) ?: return AccountState.LocalOnly
+        return AccountState.SignedIn(acct.getString("name", "").orEmpty(), email, acct.getString("photo", null))
+    }
+
+    fun setProfileName(name: String) = updateSettings { it.copy(displayName = ProfileLogic.clampName(name.trim())) }
+    fun setProfileStatus(text: String) = updateSettings { it.copy(profileStatus = ProfileLogic.clampStatus(text.trim())) }
+    fun setAvatarColor(color: Long) = updateSettings { it.copy(avatarColor = color) }
+
+    fun setAvatar(uri: Uri) {
+        viewModelScope.launch {
+            if (profileRepo.saveCustom(uri)) { _avatar.value = profileRepo.load(); emit("Foto profil diperbarui") }
+            else emit("Foto tidak dapat dipakai")
+        }
+    }
+
+    fun removeCustomAvatar() {
+        profileRepo.clearCustom()
+        viewModelScope.launch { _avatar.value = profileRepo.load() }
+    }
+
+    fun signInWithGoogle() {
+        if (!googleConfigured) { emit("Login Google belum dikonfigurasi di build ini"); return }
+        viewModelScope.launch {
+            when (val r = google?.signIn() ?: SignInResult.Failure("Layar belum siap, coba lagi")) {
+                is SignInResult.Success -> {
+                    val a = r.state
+                    acct.edit().putString("name", a.displayName).putString("email", a.email).putString("photo", a.photoUrl)
+                        .putLong("last_cloud", 0L).putLong("last_sync", 0L).apply()
+                    _account.value = a
+                    _syncStatus.value = SyncStatus.Idle
+                    emit("Masuk sebagai ${a.email}")
+                    a.photoUrl?.let { if (profileRepo.downloadGoogle(it)) _avatar.value = profileRepo.load() }
+                }
+                SignInResult.Cancelled -> Unit
+                is SignInResult.Failure -> emit(r.message)
+            }
+        }
+    }
+
+    /** Keluar tidak menghapus data lokal maupun backup. */
+    fun signOut() {
+        viewModelScope.launch {
+            google?.signOut()
+            acct.edit().remove("name").remove("email").remove("photo").putLong("last_cloud", 0L).putLong("last_sync", 0L).apply()
+            profileRepo.clearGoogle()
+            _account.value = AccountState.LocalOnly
+            _syncStatus.value = SyncStatus.NotAvailable
+            _syncPrompt.value = null
+            _avatar.value = profileRepo.load()
+            emit("Anda keluar. Data dan backup di perangkat ini tetap ada.")
+        }
+    }
+
+    // ---------- Sinkronisasi (Google Drive, folder data aplikasi) ----------
+
+    fun autoSyncIfEnabled() {
+        if (autoSyncDone || _account.value !is AccountState.SignedIn) return
+        autoSyncDone = true
+        viewModelScope.launch {
+            if (stores.settings.settings.first().autoSync) syncNow(silent = true)
+        }
+    }
+
+    private fun markSynced(cloudModified: Long) {
+        val now = System.currentTimeMillis()
+        acct.edit().putLong("last_cloud", cloudModified).putLong("last_sync", now).apply()
+        _syncStatus.value = SyncStatus.Synced(now)
+    }
+
+    private suspend fun requireToken(silent: Boolean): String? {
+        return when (val t = google?.driveToken() ?: TokenResult.Failed("Layar belum siap, coba lagi")) {
+            is TokenResult.Ok -> t.token
+            TokenResult.Cancelled -> { _syncStatus.value = SyncStatus.Idle; if (!silent) emit("Izin Google Drive dibatalkan"); null }
+            is TokenResult.Failed -> { _syncStatus.value = SyncStatus.Failed(t.message); if (!silent) emit(t.message); null }
+        }
+    }
+
+    fun syncNow(silent: Boolean = false) {
+        if (_account.value !is AccountState.SignedIn) { if (!silent) emit("Masuk dengan Google dulu"); return }
+        if (_syncStatus.value is SyncStatus.Syncing) return
+        viewModelScope.launch {
+            _syncStatus.value = SyncStatus.Syncing
+            try {
+                val token = requireToken(silent) ?: return@launch
+                val remote = drive.find(token)
+                val decision = SyncMath.decide(
+                    remote?.modifiedMillis, acct.getLong("last_cloud", 0L), acct.getLong("local_modified", 0L), acct.getLong("last_sync", 0L),
+                )
+                when (decision) {
+                    SyncDecision.NOTHING -> markSynced(remote?.modifiedMillis ?: 0L)
+                    SyncDecision.UPLOAD -> {
+                        val up = drive.upload(token, remote?.fileId, BackupCodec.encode(buildBackup()))
+                        markSynced(up.modifiedMillis)
+                    }
+                    SyncDecision.DOWNLOAD, SyncDecision.CONFLICT -> {
+                        val text = drive.download(token, remote!!.fileId)
+                        when (val d = BackupCodec.decode(text)) {
+                            is BackupResult.Ok -> {
+                                _syncPrompt.value = SyncPrompt(d.backup, remote.modifiedMillis, decision == SyncDecision.CONFLICT, remote.fileId)
+                                _syncStatus.value = SyncStatus.Idle
+                            }
+                            is BackupResult.Invalid -> _syncStatus.value = SyncStatus.Failed("Data cloud tidak valid: ${d.reason}")
+                        }
+                    }
+                }
+            } catch (e: Exception) {
+                _syncStatus.value = SyncStatus.Failed(e.message ?: "Sinkronisasi gagal")
+                if (!silent) emit("Sinkronisasi gagal: ${e.message}")
+            }
+        }
+    }
+
+    /** Pengguna memilih data mana yang dipakai saat cloud dan perangkat berbeda. */
+    fun resolveSync(useCloud: Boolean) {
+        val p = _syncPrompt.value ?: return
+        _syncPrompt.value = null
+        viewModelScope.launch {
+            _syncStatus.value = SyncStatus.Syncing
+            try {
+                if (useCloud) {
+                    applyBackup(p.backup)
+                    markSynced(p.cloudModified)
+                    emit("Data cloud diterapkan")
+                } else {
+                    val token = requireToken(false) ?: return@launch
+                    val up = drive.upload(token, p.fileId, BackupCodec.encode(buildBackup()))
+                    markSynced(up.modifiedMillis)
+                    emit("Data perangkat ini diunggah ke cloud")
+                }
+            } catch (e: Exception) {
+                _syncStatus.value = SyncStatus.Failed(e.message ?: "Sinkronisasi gagal")
+                emit("Sinkronisasi gagal: ${e.message}")
+            }
+        }
+    }
+
+    fun cancelSyncPrompt() { _syncPrompt.value = null }
 
     // ---------- Akses khusus ----------
 
@@ -293,6 +462,15 @@ class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
     fun openSystemSettings(action: String) {
         runCatching { app.startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
             .onFailure { emit("Pengaturan tidak dapat dibuka di perangkat ini") }
+    }
+
+    /** Info aplikasi ShinLaunch: dari sini menu ⋮ memuat "Izinkan setelan terbatas" (Android 13+, aplikasi di luar Play Store). */
+    fun openOwnAppInfo() {
+        runCatching {
+            app.startActivity(
+                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${app.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+        }.onFailure { emit("Info aplikasi tidak dapat dibuka") }
     }
 
     fun openNotificationAccessSettings() = openSystemSettings(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
@@ -347,6 +525,7 @@ class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
     private fun mutateTasks(t: (List<TaskItem>) -> List<TaskItem>) {
         val new = t(_tasks.value)
         if (new == _tasks.value) return
+        touchLocal()
         _tasks.value = new
         viewModelScope.launch { stores.tasks.write(new) }
     }
@@ -420,14 +599,23 @@ class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
 
     // ---------- Backup ----------
 
-    suspend fun writeBackupTo(uri: Uri): Boolean = runCatching {
-        val b = BackupFile(
+    /** Snapshot untuk backup file dan sinkronisasi cloud. ID widget khusus perangkat, jadi widget disimpan sebagai rencana. */
+    fun buildBackup(): BackupFile {
+        val panel = _widgets.value.map {
+            WidgetBackup(provider = it.provider, slot = it.slot, heightDp = it.heightDp)
+        }
+        return BackupFile(
             createdAt = System.currentTimeMillis(),
             settings = SettingsCodec.toMap(settings.value),
             cards = PanelCards.encode(cards.value),
-            layout = _layout.value,
+            layout = LayoutOps.withoutWidgets(_layout.value),
             tasks = _tasks.value,
+            widgets = WidgetBackups.fromLayout(_layout.value) + panel,
         )
+    }
+
+    suspend fun writeBackupTo(uri: Uri): Boolean = runCatching {
+        val b = buildBackup()
         app.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(BackupCodec.encode(b).toByteArray()) }
     }.isSuccess
 
@@ -445,21 +633,48 @@ class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
         val b = _pendingRestore.value ?: return
         _pendingRestore.value = null
         viewModelScope.launch {
-            val s = SettingsCodec.fromMap(b.settings)
-            stores.settings.replaceAll(s, PanelCards.decode(b.cards))
-            // Aplikasi yang tidak terpasang di perangkat ini dibuang dari layout hasil restore.
-            val keys = _apps.value.map { it.component }.toSet()
-            var l = b.layout
-            val referenced = l.items.flatMap { listOfNotNull(it.component) + it.children }.distinct()
-            for (gone in referenced.filter { it !in keys }) l = LayoutOps.removeComponent(l, gone)
-            l = LayoutOps.trimPages(LayoutOps.fit(LayoutOps.withoutWidgets(l), gridSpec(s)))
-            _layout.value = l
-            stores.layout.write(l)
-            _tasks.value = b.tasks
-            stores.tasks.write(b.tasks)
-            prefs.edit().putBoolean("seeded", true).apply()
-            emit("Backup dipulihkan. Widget tidak ikut dipulihkan; tambahkan ulang bila perlu.")
+            applyBackup(b)
+            emit("Backup dipulihkan. Widget dipasang ulang satu per satu; ikuti permintaan sistem jika muncul.")
         }
+    }
+
+    /** Menerapkan backup (file atau cloud). Widget lama dilepas lalu widget dari backup dipasang ulang lewat antrean. */
+    private suspend fun applyBackup(b: BackupFile) {
+        val s = SettingsCodec.fromMap(b.settings)
+        stores.settings.replaceAll(s, PanelCards.decode(b.cards))
+        // Lepas widget lama; id lama tidak berlaku lagi setelah restore.
+        _layout.value.items.filter { it.type == ItemType.WIDGET }.forEach { widgetController.deleteId(it.appWidgetId) }
+        _widgets.value.forEach { widgetController.deleteId(it.appWidgetId) }
+        _widgets.value = emptyList()
+        stores.widgets.write(emptyList())
+        // Aplikasi yang tidak terpasang di perangkat ini dibuang dari layout hasil restore.
+        val keys = _apps.value.map { it.component }.toSet()
+        var l = LayoutOps.withoutWidgets(b.layout)
+        val referenced = l.items.flatMap { listOfNotNull(it.component) + it.children }.distinct()
+        for (gone in referenced.filter { it !in keys }) l = LayoutOps.removeComponent(l, gone)
+        // pageCount dipertahankan agar widget bisa kembali ke halaman semula.
+        l = LayoutOps.fit(l, gridSpec(s)).let { it.copy(pageCount = maxOf(it.pageCount, b.layout.pageCount)) }
+        touchLocal()
+        _layout.value = l
+        stores.layout.write(l)
+        _tasks.value = b.tasks
+        stores.tasks.write(b.tasks)
+        prefs.edit().putBoolean("seeded", true).apply()
+        widgetRestoreQueue.clear()
+        widgetRestoreQueue.addAll(b.widgets)
+        if (b.widgets.isNotEmpty()) widgetRestoreRequests.tryEmit(Unit)
+    }
+
+    fun nextWidgetRestore(): WidgetBackup? = widgetRestoreQueue.removeFirstOrNull()
+
+    /** Widget Home hasil restore ditaruh di posisi semula bila masih kosong. */
+    fun restoreHomeWidget(id: Int, w: WidgetBackup) = mutateLayout {
+        LayoutOps.addWidgetAt(it, id, w.provider, w.page, w.row, w.col, w.spanCols, w.spanRows, gridSpec())
+    }
+
+    fun restorePanelWidget(id: Int, w: WidgetBackup) {
+        if (w.slot == "WEATHER") setWeatherWidget(id, w.provider) else addWidgetEntry(id, w.provider, "PANEL")
+        resizeWidget(id, w.heightDp)
     }
 
     // ---------- Widget ----------

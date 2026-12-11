@@ -13,6 +13,7 @@ data class BackupFile(
     val cards: String,
     val layout: HomeLayout,
     val tasks: List<TaskItem>,
+    val widgets: List<WidgetBackup> = emptyList(),
 ) {
     companion object {
         const val FORMAT = "shinlaunch-backup"

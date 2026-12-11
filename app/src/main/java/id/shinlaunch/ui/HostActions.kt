@@ -17,4 +17,5 @@ class HostActions(
     val createBackup: () -> Unit,
     val restoreBackup: () -> Unit,
     val pickWallpaper: () -> Unit,
+    val pickAvatar: () -> Unit,
 )
