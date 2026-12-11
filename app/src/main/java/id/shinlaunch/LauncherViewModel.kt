@@ -393,14 +393,14 @@ class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
                 when (decision) {
                     SyncDecision.NOTHING -> markSynced(remote?.modifiedMillis ?: 0L)
                     SyncDecision.UPLOAD -> {
-                        val up = drive.upload(token, remote?.fileId, BackupCodec.encode(buildBackup()))
+                        val up = drive.upload(token, remote?.id, BackupCodec.encode(buildBackup()))
                         markSynced(up.modifiedMillis)
                     }
                     SyncDecision.DOWNLOAD, SyncDecision.CONFLICT -> {
-                        val text = drive.download(token, remote!!.fileId)
+                        val text = drive.download(token, remote!!.id)
                         when (val d = BackupCodec.decode(text)) {
                             is BackupResult.Ok -> {
-                                _syncPrompt.value = SyncPrompt(d.backup, remote.modifiedMillis, decision == SyncDecision.CONFLICT, remote.fileId)
+                                _syncPrompt.value = SyncPrompt(d.backup, remote.modifiedMillis, decision == SyncDecision.CONFLICT, remote.id)
                                 _syncStatus.value = SyncStatus.Idle
                             }
                             is BackupResult.Invalid -> _syncStatus.value = SyncStatus.Failed("Data cloud tidak valid: ${d.reason}")
