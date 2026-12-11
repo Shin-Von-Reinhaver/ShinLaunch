@@ -11,6 +11,7 @@ size=$(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1); W=${size%x*}; H=
 log "screen ${W}x${H}"
 
 shot() { adb exec-out screencap -p > "$OUT/$1.png"; }
+
 dumpui() {
   for i in 1 2 3; do
     adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 && adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1 && return 0
@@ -37,14 +38,19 @@ else: print('NOT FOUND',t)
 PY
 }
 focus() { adb shell dumpsys activity activities | grep -E "mResumedActivity|topResumedActivity" | head -1 | sed 's/^ *//'; }
+dismiss_anr() { for i in 1 2 3; do r=$(has_text "isn't responding"); [ "$r" = "yes" ] && tap_text "Wait" || break; sleep 1; done; }
 swipe() { adb shell input swipe "$1" "$2" "$3" "$4" "${5:-300}"; }
 
+# Matikan launcher bawaan emulator agar tidak ANR dan tidak menutupi layar.
+for p in com.google.android.apps.nexuslauncher com.android.launcher3 com.google.android.apps.pixel.launcher; do
+  adb shell pm disable-user --user 0 $p >/dev/null 2>&1
+done
 adb install -r "$APK" >/dev/null 2>&1 && log "installed"
 adb shell pm grant $PKG android.permission.READ_CALENDAR 2>/dev/null
 adb shell appops set $PKG GET_USAGE_STATS allow 2>/dev/null
 adb shell cmd package set-home-activity $PKG/$PKG.MainActivity 2>&1 | tee -a "$NOTES"
 adb logcat -c
-adb shell input keyevent KEYCODE_HOME; sleep 6
+adb shell input keyevent KEYCODE_HOME; sleep 20; dismiss_anr; sleep 3
 log "01 focus: $(focus)"; shot 01_first_launch
 
 log "dialog akses tampil: $(has_text 'Aktifkan fitur tambahan')"
