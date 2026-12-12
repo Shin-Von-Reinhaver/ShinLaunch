@@ -580,3 +580,112 @@ private fun FolderDialog(
         )
     }
 }
+
+@Composable
+private fun HomeWidgetCell(
+    item: HomeItem, host: HostActions, hidden: Boolean, onMenu: () -> Unit,
+    onDragStart: (Offset) -> Unit, onDrag: (Offset) -> Unit, onDragEnd: () -> Unit, onDragCancel: () -> Unit,
+) {
+    val view = remember(item.appWidgetId) { host.createWidgetView(item.appWidgetId) }
+    var origin by remember { mutableStateOf(Offset.Zero) }
+    val guard = remember { TapGuard() }
+    val curMenu by rememberUpdatedState(onMenu)
+    val curStart by rememberUpdatedState(onDragStart)
+    val curDrag by rememberUpdatedState(onDrag)
+    val curEnd by rememberUpdatedState(onDragEnd)
+    val curCancel by rememberUpdatedState(onDragCancel)
+    val curOrigin by rememberUpdatedState(origin)
+    BoxWithConstraints(Modifier.fillMaxSize().padding(2.dp).alpha(if (hidden) 0f else 1f)) {
+        val w = maxWidth.value.toInt()
+        val h = maxHeight.value.toInt()
+        if (view == null) {
+            Text("Widget tidak tersedia (aplikasi mungkin dihapus). Gunakan ⋮ untuk menghapus.", color = Color.White, modifier = Modifier.align(Alignment.Center).padding(8.dp))
+        } else {
+            AndroidView(
+                factory = { view },
+                update = { v -> (v as? AppWidgetHostView)?.updateAppWidgetSize(Bundle(), w, h, w, h) },
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+        // Pegangan widget: ketuk = menu (ukuran/hapus), tekan lama lalu geser = pindahkan. Area sentuh 48dp.
+        Box(
+            Modifier.align(Alignment.TopEnd).size(48.dp)
+                .onGloballyPositioned { origin = it.positionInRoot() }
+                .semantics { contentDescription = "Opsi widget: ubah ukuran, pindahkan, hapus" }
+                .pointerInput(item.id) {
+                    detectTapGestures(
+                        onPress = { guard.suppress = false },
+                        onTap = { if (guard.suppress) guard.suppress = false else curMenu() },
+                    )
+                }
+                .pointerInput(item.id) {
+                    detectDragGesturesAfterLongPress(
+                        onDragStart = { offset -> guard.suppress = true; curStart(curOrigin + offset) },
+                        onDrag = { change, amount -> change.consume(); curDrag(amount) },
+                        onDragEnd = { curEnd() },
+                        onDragCancel = { curCancel() },
+                    )
+                },
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(Modifier.size(32.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.5f)), contentAlignment = Alignment.Center) {
+                Icon(Icons.Default.MoreVert, contentDescription = null, tint = Color.White)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ResizeWidgetDialog(item: HomeItem, maxCols: Int, maxRows: Int, onApply: (Int, Int) -> Unit, onDismiss: () -> Unit) {
+    var cols by remember(item.id) { mutableIntStateOf(item.spanCols) }
+    var rows by remember(item.id) { mutableIntStateOf(item.spanRows) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Ubah ukuran widget") },
+        text = {
+            Column {
+                Stepper("Lebar", cols, 1, maxCols) { cols = it }
+                Stepper("Tinggi", rows, 1, maxRows) { rows = it }
+                Text("Ukuran dalam sel grid. Jika tidak muat di tempat sekarang, widget dipindah ke area kosong di halaman yang sama.", style = MaterialTheme.typography.bodySmall)
+            }
+        },
+        confirmButton = { TextButton({ onApply(cols, rows) }) { Text("Terapkan") } },
+        dismissButton = { TextButton(onDismiss) { Text("Batal") } },
+    )
+}
+
+@Composable
+private fun Stepper(label: String, value: Int, min: Int, max: Int, onChange: (Int) -> Unit) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text("$label: $value sel", Modifier.weight(1f))
+        TextButton({ onChange((value - 1).coerceAtLeast(min)) }, enabled = value > min) { Text("−") }
+        TextButton({ onChange((value + 1).coerceAtMost(max)) }, enabled = value < max) { Text("+") }
+    }
+}
+
+/** Jam dan tanggal di atas Home (seperti widget jam di launcher produktivitas). Ketuk jam = alarm, ketuk tanggal = kalender. */
+@Composable
+private fun HomeClock(modifier: Modifier, onOpenClock: () -> Unit, onOpenCalendar: () -> Unit) {
+    val style = LocalShin.current
+    val now by produceState(System.currentTimeMillis()) {
+        while (true) { value = System.currentTimeMillis(); delay(15_000) }
+    }
+    val at = java.time.Instant.ofEpochMilli(now).atZone(java.time.ZoneId.systemDefault())
+    val time = remember(at.hour, at.minute) { java.time.format.DateTimeFormatter.ofPattern("HH:mm").format(at) }
+    val date = remember(at.toLocalDate()) {
+        java.time.format.DateTimeFormatter.ofPattern("EEEE, d MMMM", java.util.Locale.getDefault()).format(at)
+    }
+    val shadow = Shadow(Color.Black.copy(alpha = 0.45f), blurRadius = 10f)
+    Column(modifier) {
+        Text(
+            time, color = style.textOnWallpaper, fontSize = 52.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Light,
+            style = LocalTextStyle.current.copy(shadow = shadow),
+            modifier = Modifier.clickable(onClickLabel = "Buka jam") { onOpenClock() },
+        )
+        Text(
+            date, color = style.textOnWallpaper.copy(alpha = 0.9f), fontSize = 15.sp,
+            style = LocalTextStyle.current.copy(shadow = shadow),
+            modifier = Modifier.clickable(onClickLabel = "Buka kalender") { onOpenCalendar() },
+        )
+    }
+}
