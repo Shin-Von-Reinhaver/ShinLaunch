@@ -3,7 +3,8 @@ package id.shinlaunch.ui
 import android.app.Activity
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
-import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationSpec
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -33,6 +34,7 @@ import id.shinlaunch.Overlay
 import id.shinlaunch.UiEvent
 import id.shinlaunch.domain.GestureKind
 import id.shinlaunch.domain.GestureSlot
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import java.text.DateFormat
 import java.util.Date
@@ -55,41 +57,53 @@ fun LauncherRoot(vm: LauncherViewModel, host: HostActions) {
     }
 
     // ---- Drawer yang mengikuti jari: progress 0 (tertutup) .. 1 (terbuka penuh) ----
-    val progress = remember { Animatable(0f) }
+    // Sumber nilai sinkron (bukan Animatable) agar keputusan saat jari lepas selalu membaca posisi terbaru.
+    val progress = remember { mutableFloatStateOf(0f) }
+    val animJob = remember { arrayOfNulls<Job>(1) }
     var heightPx by remember { mutableFloatStateOf(1f) }
     val openSpec = tween<Float>(style.ms(240), easing = FastOutSlowInEasing)
     val closeSpec = tween<Float>(style.ms(190), easing = FastOutLinearInEasing)
     val dragRange = { heightPx * 0.55f } // geser 55% tinggi layar = terbuka penuh
 
+    fun setProgress(v: Float) {
+        animJob[0]?.cancel()
+        progress.floatValue = v.coerceIn(0f, 1f)
+    }
+
+    fun animateProgress(target: Float, spec: AnimationSpec<Float>) {
+        animJob[0]?.cancel()
+        animJob[0] = scope.launch { animate(progress.floatValue, target, animationSpec = spec) { v, _ -> progress.floatValue = v } }
+    }
+
     fun settle(open: Boolean) {
         if (open) vm.openDrawer() else vm.closeOverlay()
-        scope.launch { progress.animateTo(if (open) 1f else 0f, if (open) openSpec else closeSpec) }
+        animateProgress(if (open) 1f else 0f, if (open) openSpec else closeSpec)
     }
 
     // Perubahan dari luar gestur (tombol, Back, gestur yang dipetakan ke drawer): animasikan ke status baru.
     LaunchedEffect(overlay) {
-        if (overlay == Overlay.DRAWER) progress.animateTo(1f, openSpec)
-        else if (progress.value > 0f) progress.animateTo(0f, closeSpec)
+        if (overlay == Overlay.DRAWER) animateProgress(1f, openSpec)
+        else if (progress.floatValue > 0f) animateProgress(0f, closeSpec)
     }
 
     val drawerController = remember(vm) {
         DrawerController(
             follows = { vm.settings.value.gestures[GestureSlot.SWIPE_UP]?.kind == GestureKind.OPEN_DRAWER },
-            onDrag = { dist -> scope.launch { progress.snapTo((dist / dragRange()).coerceIn(0f, 1f)) } },
-            onRelease = { v -> settle(progress.value > 0.3f || v < -900f) },
+            onDrag = { dist -> setProgress(dist / dragRange()) },
+            onRelease = { v -> settle(progress.floatValue > 0.3f || v < -900f) },
         )
     }
     val sheet = remember(vm) {
         SheetControl(
-            onPull = { dy -> scope.launch { progress.snapTo((progress.value - dy / dragRange()).coerceIn(0f, 1f)) } },
-            onSettle = { v -> settle(!(progress.value < 0.72f || v > 1200f)) },
-            isFullyOpen = { progress.value >= 0.999f },
+            onPull = { dy -> setProgress(progress.floatValue - dy / dragRange()) },
+            onSettle = { v -> settle(!(progress.floatValue < 0.72f || v > 1200f)) },
+            isFullyOpen = { progress.floatValue >= 0.999f },
             close = { settle(false) },
-            progress = { progress.value },
+            progress = { progress.floatValue },
         )
     }
-    val drawerVisible by remember { derivedStateOf { progress.value > 0.001f } }
-    val drawerMostlyOpen by remember { derivedStateOf { progress.value > 0.9f } }
+    val drawerVisible by remember { derivedStateOf { progress.floatValue > 0.001f } }
+    val drawerMostlyOpen by remember { derivedStateOf { progress.floatValue > 0.9f } }
 
     BackHandler(enabled = (overlay != Overlay.NONE || drawerVisible) && screen == null) {
         if (overlay == Overlay.SEARCH) vm.closeOverlay() else settle(false)
@@ -119,8 +133,8 @@ fun LauncherRoot(vm: LauncherViewModel, host: HostActions) {
             HomeScreen(vm, host, drawerController)
 
             if (drawerVisible) {
-                Box(Modifier.fillMaxSize().graphicsLayer { alpha = progress.value * 0.55f }.background(Color.Black))
-                Box(Modifier.fillMaxSize().graphicsLayer { translationY = (1f - progress.value) * heightPx }) {
+                Box(Modifier.fillMaxSize().graphicsLayer { alpha = progress.floatValue * 0.55f }.background(Color.Black))
+                Box(Modifier.fillMaxSize().graphicsLayer { translationY = (1f - progress.floatValue) * heightPx }) {
                     DrawerScreen(vm, host, sheet)
                 }
             }
