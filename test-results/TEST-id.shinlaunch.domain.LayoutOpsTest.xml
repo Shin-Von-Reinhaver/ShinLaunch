@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="id.shinlaunch.domain.LayoutOpsTest" tests="12" skipped="0" failures="0" errors="0" timestamp="2026-12-12T06:32:00" hostname="ip-10-0-134-47" time="0.009">
+  <properties/>
+  <testcase name="dropAppOnAppCreatesFolder" classname="id.shinlaunch.domain.LayoutOpsTest" time="0.003"/>
+  <testcase name="removeFromFolderCollapsesSingleChild" classname="id.shinlaunch.domain.LayoutOpsTest" time="0.0"/>
+  <testcase name="trimPagesKeepsAtLeastOne" classname="id.shinlaunch.domain.LayoutOpsTest" time="0.0"/>
+  <testcase name="renameFolderFallsBackToDefault" classname="id.shinlaunch.domain.LayoutOpsTest" time="0.0"/>
+  <testcase name="fitRelocatesItemsWhenGridShrinks" classname="id.shinlaunch.domain.LayoutOpsTest" time="0.001"/>
+  <testcase name="uninstallRemovesEverywhere" classname="id.shinlaunch.domain.LayoutOpsTest" time="0.0"/>
+  <testcase name="moveToEmptyCell" classname="id.shinlaunch.domain.LayoutOpsTest" time="0.001"/>
+  <testcase name="dropAppOnFolderAddsToIt" classname="id.shinlaunch.domain.LayoutOpsTest" time="0.0"/>
+  <testcase name="dockSlotsAreSeparate" classname="id.shinlaunch.domain.LayoutOpsTest" time="0.001"/>
+  <testcase name="moveOutOfBoundsIsRejected" classname="id.shinlaunch.domain.LayoutOpsTest" time="0.0"/>
+  <testcase name="addFillsFirstFreeCellThenNewPage" classname="id.shinlaunch.domain.LayoutOpsTest" time="0.0"/>
+  <testcase name="addIgnoresDuplicates" classname="id.shinlaunch.domain.LayoutOpsTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

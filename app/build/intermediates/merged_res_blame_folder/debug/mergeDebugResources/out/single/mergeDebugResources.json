@@ -1,0 +1,22 @@
+[
+    {
+        "merged": "id.shinlaunch.app-debug-52:/mipmap-anydpi-v26_ic_launcher.xml.flat",
+        "source": "id.shinlaunch.app-main-54:/mipmap-anydpi-v26/ic_launcher.xml"
+    },
+    {
+        "merged": "id.shinlaunch.app-debug-52:/mipmap-anydpi-v26_ic_launcher_round.xml.flat",
+        "source": "id.shinlaunch.app-main-54:/mipmap-anydpi-v26/ic_launcher_round.xml"
+    },
+    {
+        "merged": "id.shinlaunch.app-debug-52:/xml_accessibility_service.xml.flat",
+        "source": "id.shinlaunch.app-main-54:/xml/accessibility_service.xml"
+    },
+    {
+        "merged": "id.shinlaunch.app-debug-52:/xml_device_admin.xml.flat",
+        "source": "id.shinlaunch.app-main-54:/xml/device_admin.xml"
+    },
+    {
+        "merged": "id.shinlaunch.app-debug-52:/drawable_ic_launcher_foreground.xml.flat",
+        "source": "id.shinlaunch.app-main-54:/drawable/ic_launcher_foreground.xml"
+    }
+]

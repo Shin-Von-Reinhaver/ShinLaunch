@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="id.shinlaunch.domain.AgendaMathTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-12T06:32:00" hostname="ip-10-0-134-47" time="0.027">
+  <properties/>
+  <testcase name="rangeHandlesDstShortDay" classname="id.shinlaunch.domain.AgendaMathTest" time="0.007"/>
+  <testcase name="selectFiltersSortsAndLimits" classname="id.shinlaunch.domain.AgendaMathTest" time="0.019"/>
+  <testcase name="allDayEventStaysOnItsOwnDate" classname="id.shinlaunch.domain.AgendaMathTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

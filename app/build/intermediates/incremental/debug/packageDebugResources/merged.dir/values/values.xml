@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ic_launcher_background">#3D5AFE</color>
+    <string name="a11y_description">Hanya dipakai agar gestur ShinLaunch dapat membuka panel notifikasi, pengaturan cepat, dan mengunci layar. Layanan ini tidak membaca isi layar dan tidak merekam apa pun.</string>
+    <string name="app_name">ShinLaunch</string>
+    <style name="Theme.ShinLaunch" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowShowWallpaper">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowTranslucentStatus">false</item>
+    </style>
+</resources>

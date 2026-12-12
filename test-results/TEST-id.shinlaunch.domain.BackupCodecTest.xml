@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="id.shinlaunch.domain.BackupCodecTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-12T06:32:00" hostname="ip-10-0-134-47" time="0.051">
+  <properties/>
+  <testcase name="rejectsNewerVersionAndWrongFormat" classname="id.shinlaunch.domain.BackupCodecTest" time="0.042"/>
+  <testcase name="roundTrip" classname="id.shinlaunch.domain.BackupCodecTest" time="0.001"/>
+  <testcase name="backupContainsNoCredentialFields" classname="id.shinlaunch.domain.BackupCodecTest" time="0.001"/>
+  <testcase name="rejectsGarbageAndEmpty" classname="id.shinlaunch.domain.BackupCodecTest" time="0.006"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
