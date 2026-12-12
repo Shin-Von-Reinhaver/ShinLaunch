@@ -181,7 +181,7 @@ class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
         val installed = l.items.flatMap { listOfNotNull(it.component) + it.children }.distinct()
         for (gone in installed.filter { it !in keys }) l = LayoutOps.removeComponent(l, gone)
         if (!prefs.getBoolean("seeded", false) && list.isNotEmpty()) {
-            l = seedDock(l, list)
+            l = seedHome(seedDock(l, list), list)
             prefs.edit().putBoolean("seeded", true).apply()
         }
         setLayout(LayoutOps.trimPages(l))
@@ -213,6 +213,25 @@ class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
     }
 
     private fun touchLocal() { acct.edit().putLong("local_modified", System.currentTimeMillis()).apply() }
+
+    /** Halaman Home awal berisi aplikasi umum (kalender, foto, jam, pengaturan, dst.) supaya tidak kosong. */
+    private fun seedHome(start: HomeLayout, apps: List<AppInfo>): HomeLayout {
+        val grid = gridSpec()
+        val priority = listOf(
+            "calendar", "photos", "gallery", "clock", "settings", "contacts", "files", "documentsui",
+            "vending", "play store", "maps", "youtube", "gmail", "calculator", "music", "drive", "keep", "docs",
+        )
+        fun rank(a: AppInfo): Int {
+            val i = priority.indexOfFirst { a.packageName.contains(it, true) || a.label.contains(it, true) }
+            return if (i < 0) Int.MAX_VALUE else i
+        }
+        val candidates = apps.filter { !LayoutOps.containsComponent(start, it.component) }
+            .sortedWith(compareBy<AppInfo>({ rank(it) }, { it.label.lowercase() }))
+            .take(grid.cols * 3)
+        var l = start
+        for (a in candidates) l = LayoutOps.addApp(l, a.component, grid)
+        return l
+    }
 
     private fun setLayout(new: HomeLayout) {
         if (new == _layout.value) return

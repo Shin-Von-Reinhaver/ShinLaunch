@@ -11,6 +11,14 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.NewReleases
+import androidx.compose.material.icons.filled.PushPin
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.TaskAlt
+import androidx.compose.material.icons.filled.Timelapse
+import androidx.compose.material.icons.filled.WbSunny
+import androidx.compose.material.icons.filled.Widgets
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
@@ -20,6 +28,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -39,39 +50,49 @@ import java.util.Locale
 @Composable
 fun PanelScreen(vm: LauncherViewModel, host: HostActions) {
     val cards by vm.cards.collectAsStateWithLifecycle()
-    val settings by vm.settings.collectAsStateWithLifecycle()
     val now by produceState(System.currentTimeMillis()) {
         while (true) { value = System.currentTimeMillis(); delay(30_000) }
     }
     val bars = WindowInsets.systemBars.asPaddingValues()
     LaunchedEffect(Unit) { vm.refreshPanel() }
+    val ids = PanelCards.visibleOrdered(cards)
 
-    LazyColumn(
-        Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(
-            start = 12.dp, end = 12.dp, top = bars.calculateTopPadding() + 8.dp, bottom = bars.calculateBottomPadding() + 24.dp,
-        ),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        item { PanelHeader(vm, host, now) }
-        items(PanelCards.visibleOrdered(cards), key = { it.name }) { id ->
-            when (id) {
-                CardId.GREETING -> GreetingCard(vm, now, settings.displayName)
-                CardId.WEATHER -> WeatherCard(vm, host)
-                CardId.CALENDAR -> CalendarCard(vm, host, settings)
-                CardId.TASKS -> TasksCard(vm)
-                CardId.SCREEN_TIME -> ScreenTimeCard(vm, host)
-                CardId.FREQUENT_APPS -> FrequentCard(vm, host)
-                CardId.INSTALLED_APPS -> PinnedAppsCard(vm, settings.panelApps)
-                CardId.NEW_ACTIVITY -> NewActivityCard(vm, now)
-                CardId.WIDGETS -> WidgetsCard(vm, host)
+    Box(Modifier.fillMaxSize()) {
+        // Peredam wallpaper agar teks dan kartu tetap terbaca (seperti feed di launcher produktivitas).
+        Box(
+            Modifier.fillMaxSize().background(
+                Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.62f), Color.Black.copy(alpha = 0.50f), Color.Black.copy(alpha = 0.62f))),
+            ),
+        )
+        LazyColumn(
+            Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(
+                start = 16.dp, end = 16.dp, top = bars.calculateTopPadding() + 12.dp, bottom = bars.calculateBottomPadding() + 32.dp,
+            ),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            item { PanelHero(vm, host, now, showGreeting = CardId.GREETING in ids) }
+            item { SearchPill("Cari aplikasi, kontak, atau web", Modifier.fillMaxWidth()) { vm.openSearch() } }
+            val cardIds = ids.filter { it != CardId.GREETING }
+            items(cardIds, key = { it.name }) { id ->
+                when (id) {
+                    CardId.GREETING -> Unit
+                    CardId.WEATHER -> WeatherCard(vm, host)
+                    CardId.CALENDAR -> CalendarCard(vm, host, vm.settings.collectAsStateWithLifecycle().value)
+                    CardId.TASKS -> TasksCard(vm)
+                    CardId.SCREEN_TIME -> ScreenTimeCard(vm, host)
+                    CardId.FREQUENT_APPS -> FrequentCard(vm, host)
+                    CardId.INSTALLED_APPS -> PinnedAppsCard(vm, vm.settings.collectAsStateWithLifecycle().value.panelApps)
+                    CardId.NEW_ACTIVITY -> NewActivityCard(vm, now)
+                    CardId.WIDGETS -> WidgetsCard(vm, host)
+                }
             }
-        }
-        if (PanelCards.visibleOrdered(cards).isEmpty()) {
-            item {
-                CardShell {
-                    Text("Semua kartu disembunyikan.")
-                    TextButton({ vm.openSettings(SettingsScreen.PANEL) }) { Text("Atur kartu panel") }
+            if (cardIds.isEmpty()) {
+                item {
+                    CardShell {
+                        Text("Semua kartu disembunyikan.")
+                        TextButton({ vm.openSettings(SettingsScreen.PANEL) }) { Text("Atur kartu panel") }
+                    }
                 }
             }
         }
@@ -81,62 +102,64 @@ fun PanelScreen(vm: LauncherViewModel, host: HostActions) {
 @Composable
 private fun CardShell(content: @Composable ColumnScope.() -> Unit) {
     val style = LocalShin.current
-    Surface(shape = style.cardShape, color = style.cardColor, modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), content = content)
+    Surface(shape = style.cardShape, color = style.cardColor, shadowElevation = 3.dp, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), content = content)
     }
 }
 
+/** Bagian atas feed (tanpa kartu): jam besar, sapaan, tanggal, dan foto profil. */
 @Composable
-private fun PanelHeader(vm: LauncherViewModel, host: HostActions, nowMillis: Long) {
+private fun PanelHero(vm: LauncherViewModel, host: HostActions, nowMillis: Long, showGreeting: Boolean) {
     val settings by vm.settings.collectAsStateWithLifecycle()
     val account by vm.account.collectAsStateWithLifecycle()
     val avatar by vm.avatar.collectAsStateWithLifecycle()
     val sync by vm.syncStatus.collectAsStateWithLifecycle()
-    val fmt = remember { DateTimeFormatter.ofPattern("HH:mm") }
-    val time = fmt.format(Instant.ofEpochMilli(nowMillis).atZone(ZoneId.systemDefault()))
+    val zone = ZoneId.systemDefault()
+    val at = Instant.ofEpochMilli(nowMillis).atZone(zone)
+    val time = remember(at.hour, at.minute) { DateTimeFormatter.ofPattern("HH:mm").format(at) }
+    val date = remember(at.toLocalDate()) { DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.getDefault()).format(at) }
     val name = ProfileLogic.displayName(settings.displayName, account)
     var menu by remember { mutableStateOf(false) }
-    CardShell {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(time, style = MaterialTheme.typography.displaySmall)
-            Spacer(Modifier.weight(1f))
-            IconButton({ vm.openSearch() }) { Icon(Icons.Default.Search, "Cari") }
-            IconButton({ vm.openSettings() }) { Icon(Icons.Default.Settings, "Pengaturan ShinLaunch") }
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+        Column(Modifier.weight(1f)) {
+            Text(time, style = MaterialTheme.typography.displaySmall, color = Color.White)
+            if (showGreeting) Text(Greeting.text(at.hour, name), style = MaterialTheme.typography.titleMedium, color = Color.White)
+            Text(date, style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.78f))
+            if (account is AccountState.SignedIn) {
+                Text(syncLabel(sync, nowMillis), style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.6f), maxLines = 1)
+            }
         }
-        Spacer(Modifier.height(8.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            // Ketuk foto profil: menu cepat (profil, ganti foto, login/sinkron).
-            Box {
-                Avatar(name, avatar, avatarColorOf(settings), 52.dp, Modifier.clickable(onClickLabel = "Buka menu profil") { menu = true })
-                DropdownMenu(menu, { menu = false }) {
-                    DropdownMenuItem({ Text("Profil saya") }, { menu = false; vm.openSettings(SettingsScreen.PROFILE) })
-                    DropdownMenuItem({ Text("Ganti foto") }, { menu = false; host.pickAvatar() })
-                    if (account is AccountState.SignedIn) {
-                        DropdownMenuItem({ Text("Sinkronkan sekarang") }, { menu = false; vm.syncNow() })
-                    } else {
-                        DropdownMenuItem({ Text("Login dengan Google") }, { menu = false; if (vm.googleConfigured) vm.signInWithGoogle() else vm.openSettings(SettingsScreen.PROFILE) })
-                    }
-                    DropdownMenuItem({ Text("Pengaturan") }, { menu = false; vm.openSettings() })
+        IconButton({ vm.openSettings() }) { Icon(Icons.Default.Settings, "Pengaturan ShinLaunch", tint = Color.White) }
+        // Ketuk foto profil: menu cepat (profil, ganti foto, login/sinkron).
+        Box {
+            Avatar(name, avatar, avatarColorOf(settings), 44.dp, Modifier.clickable(onClickLabel = "Buka menu profil") { menu = true })
+            DropdownMenu(menu, { menu = false }) {
+                DropdownMenuItem({ Text("Profil saya") }, { menu = false; vm.openSettings(SettingsScreen.PROFILE) })
+                DropdownMenuItem({ Text("Ganti foto") }, { menu = false; host.pickAvatar() })
+                if (account is AccountState.SignedIn) {
+                    DropdownMenuItem({ Text("Sinkronkan sekarang") }, { menu = false; vm.syncNow() })
+                } else {
+                    DropdownMenuItem({ Text("Login dengan Google") }, { menu = false; if (vm.googleConfigured) vm.signInWithGoogle() else vm.openSettings(SettingsScreen.PROFILE) })
                 }
-            }
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                val sub = when (val a = account) {
-                    is AccountState.SignedIn -> a.email
-                    AccountState.LocalOnly -> settings.profileStatus.ifBlank { "Mode lokal • belum masuk" }
-                }
-                Text(sub, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(syncLabel(sync, nowMillis), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            if (account is AccountState.LocalOnly) {
-                TextButton({ if (vm.googleConfigured) vm.signInWithGoogle() else vm.openSettings(SettingsScreen.PROFILE) }) { Text("Login") }
+                DropdownMenuItem({ Text("Pengaturan") }, { menu = false; vm.openSettings() })
             }
         }
     }
 }
 
-/** Bingkai kartu dengan menu tiga titik: pindahkan, sembunyikan, buka pengaturan, dan aksi tambahan. */
+private fun cardIcon(id: CardId): ImageVector = when (id) {
+    CardId.GREETING -> Icons.Default.Settings
+    CardId.WEATHER -> Icons.Default.WbSunny
+    CardId.CALENDAR -> Icons.Default.CalendarMonth
+    CardId.TASKS -> Icons.Default.TaskAlt
+    CardId.SCREEN_TIME -> Icons.Default.Timelapse
+    CardId.FREQUENT_APPS -> Icons.Default.Star
+    CardId.INSTALLED_APPS -> Icons.Default.PushPin
+    CardId.NEW_ACTIVITY -> Icons.Default.NewReleases
+    CardId.WIDGETS -> Icons.Default.Widgets
+}
+
+/** Bingkai kartu: ikon berwarna + judul + menu tiga titik (pindahkan, sembunyikan, pengaturan, aksi tambahan). */
 @Composable
 private fun CardFrame(
     title: String, id: CardId, vm: LauncherViewModel,
@@ -146,6 +169,11 @@ private fun CardFrame(
     var open by remember { mutableStateOf(false) }
     CardShell {
         Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier.size(32.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),
+                contentAlignment = Alignment.Center,
+            ) { Icon(cardIcon(id), contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp)) }
+            Spacer(Modifier.width(10.dp))
             Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
             Box {
                 IconButton({ open = true }) { Icon(Icons.Default.MoreVert, "Menu kartu $title") }
@@ -158,6 +186,7 @@ private fun CardFrame(
                 }
             }
         }
+        Spacer(Modifier.height(4.dp))
         content()
     }
 }
@@ -178,19 +207,6 @@ private fun <T> StateContent(
             TextButton(onRetry) { Text("Coba lagi") }
         }
         is CardState.Ready -> content(state.data)
-    }
-}
-
-@Composable
-private fun GreetingCard(vm: LauncherViewModel, nowMillis: Long, displayName: String) {
-    val hour = Instant.ofEpochMilli(nowMillis).atZone(ZoneId.systemDefault()).hour
-    val date = remember(nowMillis / 3_600_000L) {
-        DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", Locale.getDefault())
-            .format(Instant.ofEpochMilli(nowMillis).atZone(ZoneId.systemDefault()))
-    }
-    CardFrame("Sapaan", CardId.GREETING, vm) {
-        Text(Greeting.text(hour, displayName), style = MaterialTheme.typography.headlineSmall)
-        Text(date, style = MaterialTheme.typography.bodyMedium)
     }
 }
 

@@ -6,15 +6,22 @@ import android.net.Uri
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import id.shinlaunch.LauncherViewModel
@@ -27,68 +34,78 @@ fun SearchScreen(vm: LauncherViewModel, host: HostActions) {
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
 
-    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background.copy(alpha = style.settings.cardOpacity)) {
+    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background.copy(alpha = 0.97f)) {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars).imePadding()) {
-            Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton({ vm.closeOverlay() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Tutup pencarian") }
-                OutlinedTextField(
+                TextField(
                     value = query, onValueChange = { vm.onSearchQuery(it) }, singleLine = true,
-                    placeholder = { Text("Cari aplikasi, kontak, pengaturan, atau alamat web") },
+                    placeholder = { Text("Cari aplikasi, kontak, pengaturan, web") },
                     trailingIcon = { if (query.isNotEmpty()) IconButton({ vm.onSearchQuery("") }) { Icon(Icons.Default.Close, "Hapus teks") } },
+                    shape = RoundedCornerShape(28.dp),
+                    colors = TextFieldDefaults.colors(
+                        focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,
+                        disabledIndicatorColor = Color.Transparent,
+                        focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                    ),
                     modifier = Modifier.weight(1f).focusRequester(focus),
                 )
             }
             if (query.isBlank()) {
-                Text("Ketik untuk mencari. Pencarian aplikasi, kontak, dan pengaturan berjalan di perangkat ini.", Modifier.padding(24.dp), style = MaterialTheme.typography.bodyMedium)
+                Text(
+                    "Ketik untuk mencari. Pencarian aplikasi, kontak, dan pengaturan berjalan di perangkat ini; kueri baru dikirim ke web hanya saat Anda memilihnya.",
+                    Modifier.padding(24.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             } else {
-                LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
-                    if (results.apps.isNotEmpty()) {
-                        item { SectionTitle("Aplikasi") }
-                        items(results.apps.size) { i ->
-                            val a = results.apps[i]
-                            ResultRow(a.label, null, leading = { AppIcon(a.component, 36.dp) }) { vm.launch(a.component); vm.closeOverlay() }
+                LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    if (results.apps.isNotEmpty()) item {
+                        Section("Aplikasi") {
+                            results.apps.forEach { a ->
+                                ResultRow(a.label, null, leading = { AppIcon(a.component, 36.dp) }) { vm.launch(a.component); vm.closeOverlay() }
+                            }
                         }
                     }
                     if (!vm.contactsRepo.hasPermission()) {
                         item {
-                            Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                                Text("Ingin mencari kontak? Izin Kontak dipakai hanya untuk mencocokkan nama di perangkat ini; kueri tidak dikirim ke mana pun.", style = MaterialTheme.typography.bodySmall)
-                                TextButton(host.requestContactsPermission) { Text("Izinkan akses Kontak") }
+                            Section("Kontak") {
+                                Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                                    Text("Izin Kontak dipakai hanya untuk mencocokkan nama di perangkat ini; kueri tidak dikirim ke mana pun.", style = MaterialTheme.typography.bodySmall)
+                                    TextButton(host.requestContactsPermission) { Text("Izinkan akses Kontak") }
+                                }
                             }
                         }
-                    } else if (results.contacts.isNotEmpty()) {
-                        item { SectionTitle("Kontak") }
-                        items(results.contacts.size) { i ->
-                            val c = results.contacts[i]
-                            ResultRow(c.name, null) { host.startIntent(vm.contactsRepo.openIntent(c)); vm.closeOverlay() }
-                        }
-                    }
-                    if (results.settings.isNotEmpty()) {
-                        item { SectionTitle("Pengaturan sistem") }
-                        items(results.settings.size) { i ->
-                            val s = results.settings[i]
-                            ResultRow(s.title, "Buka pengaturan Android") {
-                                host.startIntent(Intent(s.action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); vm.closeOverlay()
+                    } else if (results.contacts.isNotEmpty()) item {
+                        Section("Kontak") {
+                            results.contacts.forEach { c ->
+                                ResultRow(c.name, null, icon = Icons.Default.Person) { host.startIntent(vm.contactsRepo.openIntent(c)); vm.closeOverlay() }
                             }
                         }
                     }
-                    item { SectionTitle("Web") }
-                    val url = results.url
-                    if (url != null) {
-                        item {
-                            ResultRow("Buka $url", "Dibuka di browser Anda") {
-                                host.startIntent(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); vm.closeOverlay()
+                    if (results.settings.isNotEmpty()) item {
+                        Section("Pengaturan sistem") {
+                            results.settings.forEach { s ->
+                                ResultRow(s.title, "Buka pengaturan Android", icon = Icons.Default.Settings) {
+                                    host.startIntent(Intent(s.action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); vm.closeOverlay()
+                                }
                             }
                         }
                     }
                     item {
-                        ResultRow("Cari \"$query\" di web", "Kueri baru dikirim saat Anda mengetuk ini, lewat mesin pencari pilihan Anda") {
-                            host.startIntent(Intent(Intent.ACTION_WEB_SEARCH).putExtra(SearchManager.QUERY, query).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                            vm.closeOverlay()
+                        Section("Web") {
+                            results.url?.let { url ->
+                                ResultRow("Buka $url", "Dibuka di browser Anda", icon = Icons.Default.Language) {
+                                    host.startIntent(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); vm.closeOverlay()
+                                }
+                            }
+                            ResultRow("Cari \"$query\" di web", "Kueri baru dikirim saat Anda mengetuk ini, lewat mesin pencari pilihan Anda", icon = Icons.Default.Search) {
+                                host.startIntent(Intent(Intent.ACTION_WEB_SEARCH).putExtra(SearchManager.QUERY, query).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                                vm.closeOverlay()
+                            }
                         }
                     }
-                    if (results.isEmpty) {
-                        item { Text("Tidak ada hasil di perangkat untuk \"$query\".", Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium) }
+                    if (results.isEmpty) item {
+                        Text("Tidak ada hasil di perangkat untuk \"$query\".", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
@@ -97,17 +114,23 @@ fun SearchScreen(vm: LauncherViewModel, host: HostActions) {
 }
 
 @Composable
-private fun SectionTitle(text: String) {
-    Text(text, Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+private fun Section(title: String, content: @Composable ColumnScope.() -> Unit) {
+    Column {
+        Text(title, Modifier.padding(start = 8.dp, bottom = 6.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+        Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
+            Column(content = content)
+        }
+    }
 }
 
 @Composable
-private fun ResultRow(title: String, subtitle: String?, leading: @Composable (() -> Unit)? = null, onClick: () -> Unit) {
+private fun ResultRow(title: String, subtitle: String?, icon: ImageVector? = null, leading: @Composable (() -> Unit)? = null, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (leading != null) { leading(); Spacer(Modifier.width(12.dp)) }
+        if (leading != null) { leading(); Spacer(Modifier.width(14.dp)) }
+        else if (icon != null) { Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary); Spacer(Modifier.width(14.dp)) }
         Column {
             Text(title, style = MaterialTheme.typography.bodyLarge)
             if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

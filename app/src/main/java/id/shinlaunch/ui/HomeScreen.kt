@@ -7,7 +7,12 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import android.content.Intent
+import android.provider.AlarmClock
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.rememberPagerState
 import android.appwidget.AppWidgetHostView
 import android.os.Bundle
@@ -59,7 +64,7 @@ private const val EDGE_DWELL_MS = 600L
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun HomeScreen(vm: LauncherViewModel, host: HostActions) {
+fun HomeScreen(vm: LauncherViewModel, host: HostActions, drawer: DrawerController) {
     val settings by vm.settings.collectAsStateWithLifecycle()
     val layout by vm.layout.collectAsStateWithLifecycle()
     val apps by vm.apps.collectAsStateWithLifecycle()
@@ -69,6 +74,9 @@ fun HomeScreen(vm: LauncherViewModel, host: HostActions) {
     val appsByKey = remember(apps) { apps.associateBy { it.component } }
     val homePages = layout.pageCount
     val pagerState = rememberPagerState(initialPage = 1) { homePages + 1 }
+    // Pindah halaman terasa responsif: pegas lebih kaku daripada bawaan.
+    val snapSpec = spring<Float>(stiffness = Spring.StiffnessMedium)
+    val fling = PagerDefaults.flingBehavior(state = pagerState, snapAnimationSpec = snapSpec)
 
     var drag by remember { mutableStateOf<DragState?>(null) }
     var menuItem by remember { mutableStateOf<HomeItem?>(null) }
@@ -87,8 +95,8 @@ fun HomeScreen(vm: LauncherViewModel, host: HostActions) {
     LaunchedEffect(Unit) {
         vm.events.collect { e ->
             when (e) {
-                UiEvent.GoHome -> pagerState.animateScrollToPage(1)
-                UiEvent.GoPanel -> pagerState.animateScrollToPage(0)
+                UiEvent.GoHome -> pagerState.animateScrollToPage(1, animationSpec = snapSpec)
+                UiEvent.GoPanel -> pagerState.animateScrollToPage(0, animationSpec = snapSpec)
                 is UiEvent.Message -> Unit
             }
         }
@@ -110,7 +118,7 @@ fun HomeScreen(vm: LauncherViewModel, host: HostActions) {
         when {
             target < 1 -> Unit
             target > homePages -> vm.addEmptyPage()
-            else -> pagerState.animateScrollToPage(target)
+            else -> pagerState.animateScrollToPage(target, animationSpec = snapSpec)
         }
     }
 
@@ -119,13 +127,15 @@ fun HomeScreen(vm: LauncherViewModel, host: HostActions) {
     val barBottom = bars.calculateBottomPadding()
     val barStart = bars.calculateLeftPadding(LayoutDirection.Ltr)
     val barEnd = bars.calculateRightPadding(LayoutDirection.Ltr)
-    val dockArea = (settings.iconSizeDp + (if (settings.showLabels) 20 else 0) + 20).dp
+    val dockArea = (settings.iconSizeDp + 24).dp
     val indicatorH = 20.dp
+    val searchH = if (settings.showSearchBar) 60.dp else 0.dp
+    val clockH = if (settings.showHomeClock) 92.dp else 0.dp
     val gridPad = PaddingValues(
         start = barStart + settings.marginStartDp.dp,
-        top = barTop + settings.marginTopDp.dp,
+        top = barTop + clockH + settings.marginTopDp.dp,
         end = barEnd + settings.marginEndDp.dp,
-        bottom = barBottom + dockArea + indicatorH + settings.marginBottomDp.dp,
+        bottom = barBottom + dockArea + indicatorH + searchH + settings.marginBottomDp.dp,
     )
     val slopPx = with(density) { Slop.toPx() }
 
@@ -180,7 +190,7 @@ fun HomeScreen(vm: LauncherViewModel, host: HostActions) {
         }
         HomeCell(
             item = item, label = label, iconSize = settings.iconSizeDp.dp,
-            showLabel = settings.showLabels, labelSp = settings.labelSizeSp,
+            showLabel = settings.showLabels && !inDock, labelSp = settings.labelSizeSp,
             spacing = settings.iconSpacingDp.dp,
             hidden = drag?.item?.id == item.id,
             previewCount = settings.folderPreviewCount,
@@ -199,7 +209,7 @@ fun HomeScreen(vm: LauncherViewModel, host: HostActions) {
 
         // Saat drag, semua halaman tetap tersusun agar halaman asal ikon tidak dibuang ketika layar bergeser.
         HorizontalPager(
-            state = pagerState, modifier = Modifier.fillMaxSize(), userScrollEnabled = drag == null,
+            state = pagerState, modifier = Modifier.fillMaxSize(), userScrollEnabled = drag == null, flingBehavior = fling,
             beyondViewportPageCount = if (drag != null) LauncherViewModel.MAX_PAGES else 0,
         ) { page ->
             if (page == 0) {
@@ -207,7 +217,7 @@ fun HomeScreen(vm: LauncherViewModel, host: HostActions) {
             } else {
                 val idx = page - 1
                 HomePage(
-                    pageIndex = idx, isLastPage = idx == homePages - 1, layout = layout, settings = settings, pad = gridPad,
+                    pageIndex = idx, isLastPage = idx == homePages - 1, layout = layout, settings = settings, pad = gridPad, drawer = drawer,
                     isDragging = { drag != null },
                     onSwipe = { dir ->
                         vm.performGesture(when (dir) {
@@ -222,17 +232,30 @@ fun HomeScreen(vm: LauncherViewModel, host: HostActions) {
             }
         }
 
+        if (pagerState.currentPage > 0 && settings.showHomeClock) {
+            HomeClock(
+                Modifier.align(Alignment.TopStart)
+                    .graphicsLayer { alpha = (pagerState.currentPage + pagerState.currentPageOffsetFraction).coerceIn(0f, 1f) }
+                    .padding(start = barStart + 24.dp, top = barTop + 8.dp, end = barEnd + 24.dp),
+                onOpenClock = { host.startIntent(Intent(AlarmClock.ACTION_SHOW_ALARMS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) },
+                onOpenCalendar = { host.startIntent(vm.calendarRepo.openCalendarIntent()) },
+            )
+        }
+
         if (pagerState.currentPage > 0) {
             Column(
                 Modifier.align(Alignment.BottomCenter)
                     .graphicsLayer { alpha = (pagerState.currentPage + pagerState.currentPageOffsetFraction).coerceIn(0f, 1f) }
                     .padding(start = barStart + 8.dp, end = barEnd + 8.dp, bottom = barBottom + 4.dp),
             ) {
+                if (settings.showSearchBar) {
+                    SearchPill("Cari aplikasi, kontak, atau web", Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp)) { vm.openSearch() }
+                }
                 PageDots(count = homePages, selected = pagerState.currentPage - 1, height = indicatorH)
                 Row(
                     Modifier.fillMaxWidth().height(dockArea)
-                        .clip(style.cardShape)
-                        .background(style.cardColor.copy(alpha = style.cardColor.alpha * 0.45f))
+                        .clip(RoundedCornerShape(28.dp))
+                        .background(style.glass(0.62f))
                         .onGloballyPositioned { dockRect = it.boundsInRoot() },
                 ) {
                     for (slot in 0 until settings.dockSlots) {
@@ -348,6 +371,7 @@ private fun HomePage(
     layout: HomeLayout,
     settings: LauncherSettings,
     pad: PaddingValues,
+    drawer: DrawerController,
     isDragging: () -> Boolean,
     onSwipe: (SwipeDir) -> Unit,
     onDoubleTap: () -> Unit,
@@ -355,6 +379,7 @@ private fun HomePage(
     cell: @Composable (HomeItem) -> Unit,
 ) {
     val thresholdPx = with(LocalDensity.current) { 72.dp.toPx() }
+    val slopPx = with(LocalDensity.current) { 18.dp.toPx() }
     val curSwipe by rememberUpdatedState(onSwipe)
     val curLast by rememberUpdatedState(isLastPage)
     val curDragging by rememberUpdatedState(isDragging)
@@ -362,7 +387,7 @@ private fun HomePage(
     val curLong by rememberUpdatedState(onBackgroundLongPress)
     Box(
         Modifier.fillMaxSize()
-            .observeSwipes(thresholdPx, isBlocked = { curDragging() }) { d -> if (d != SwipeDir.LEFT || curLast) curSwipe(d) }
+            .observeHomeSwipes(thresholdPx, slopPx, drawer, isBlocked = { curDragging() }) { d -> if (d != SwipeDir.LEFT || curLast) curSwipe(d) }
             .pointerInput(Unit) { detectTapGestures(onDoubleTap = { curDouble() }, onLongPress = { curLong() }) },
     ) {
         BoxWithConstraints(Modifier.fillMaxSize().padding(pad)) {
@@ -637,5 +662,32 @@ private fun Stepper(label: String, value: Int, min: Int, max: Int, onChange: (In
         Text("$label: $value sel", Modifier.weight(1f))
         TextButton({ onChange((value - 1).coerceAtLeast(min)) }, enabled = value > min) { Text("−") }
         TextButton({ onChange((value + 1).coerceAtMost(max)) }, enabled = value < max) { Text("+") }
+    }
+}
+
+/** Jam dan tanggal di atas Home (seperti widget jam di launcher produktivitas). Ketuk jam = alarm, ketuk tanggal = kalender. */
+@Composable
+private fun HomeClock(modifier: Modifier, onOpenClock: () -> Unit, onOpenCalendar: () -> Unit) {
+    val style = LocalShin.current
+    val now by produceState(System.currentTimeMillis()) {
+        while (true) { value = System.currentTimeMillis(); delay(15_000) }
+    }
+    val at = java.time.Instant.ofEpochMilli(now).atZone(java.time.ZoneId.systemDefault())
+    val time = remember(at.hour, at.minute) { java.time.format.DateTimeFormatter.ofPattern("HH:mm").format(at) }
+    val date = remember(at.toLocalDate()) {
+        java.time.format.DateTimeFormatter.ofPattern("EEEE, d MMMM", java.util.Locale.getDefault()).format(at)
+    }
+    val shadow = Shadow(Color.Black.copy(alpha = 0.45f), blurRadius = 10f)
+    Column(modifier) {
+        Text(
+            time, color = style.textOnWallpaper, fontSize = 52.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Light,
+            style = LocalTextStyle.current.copy(shadow = shadow),
+            modifier = Modifier.clickable(onClickLabel = "Buka jam") { onOpenClock() },
+        )
+        Text(
+            date, color = style.textOnWallpaper.copy(alpha = 0.9f), fontSize = 15.sp,
+            style = LocalTextStyle.current.copy(shadow = shadow),
+            modifier = Modifier.clickable(onClickLabel = "Buka kalender") { onOpenCalendar() },
+        )
     }
 }

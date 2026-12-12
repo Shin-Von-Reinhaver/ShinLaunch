@@ -57,25 +57,32 @@ log "dialog akses tampil: $(has_text 'Aktifkan fitur tambahan')"
 tap_text "Selesai"; sleep 2
 shot 02_home
 
+# --- swipe ke atas pelan: ambil gambar di tengah gerakan (drawer harus mengikuti jari) ---
+swipe $((W/2)) $((H*85/100)) $((W/2)) $((H*35/100)) 1800 & SW=$!
+sleep 1.0; shot 02b_mid_drag; wait $SW; sleep 2
+log "02b setelah drag pelan | drawer tampil: $(has_text 'Tutup daftar aplikasi')"; shot 02c_after_slow_drag
+swipe $((W/2)) $((H*30/100)) $((W/2)) $((H*85/100)) 300; sleep 2
+log "02d tarik turun menutup: drawer masih tampil: $(has_text 'Tutup daftar aplikasi')"; shot 02d_after_pull_down
+
 # --- swipe ke atas (membuka drawer?) ---
 swipe $((W/2)) $((H*70/100)) $((W/2)) $((H*30/100)) 250; sleep 2
-log "03 setelah swipe atas | drawer tampil: $(has_text 'Cari aplikasi') | focus: $(focus)"; shot 03_after_swipe_up
+log "03 setelah swipe atas | drawer tampil: $(has_text 'Tutup daftar aplikasi') | focus: $(focus)"; shot 03_after_swipe_up
 
 # --- scroll isi drawer ke atas lagi ---
 swipe $((W/2)) $((H*75/100)) $((W/2)) $((H*35/100)) 250; sleep 1
-log "04 scroll drawer | drawer tampil: $(has_text 'Cari aplikasi')"; shot 04_drawer_scrolled
+log "04 scroll drawer | drawer tampil: $(has_text 'Tutup daftar aplikasi')"; shot 04_drawer_scrolled
 swipe $((W/2)) $((H*35/100)) $((W/2)) $((H*75/100)) 250; sleep 1
 shot 05_drawer_scroll_back
 
 # --- coba keluar: swipe turun ---
 swipe $((W/2)) $((H*30/100)) $((W/2)) $((H*80/100)) 250; sleep 2
-log "06 setelah swipe turun | drawer masih tampil: $(has_text 'Cari aplikasi') | focus: $(focus)"; shot 06_after_swipe_down
+log "06 setelah swipe turun | drawer masih tampil: $(has_text 'Tutup daftar aplikasi') | focus: $(focus)"; shot 06_after_swipe_down
 # --- coba keluar: tombol back ---
 adb shell input keyevent KEYCODE_BACK; sleep 2
-log "07 setelah BACK | drawer masih tampil: $(has_text 'Cari aplikasi') | focus: $(focus)"; shot 07_after_back
+log "07 setelah BACK | drawer masih tampil: $(has_text 'Tutup daftar aplikasi') | focus: $(focus)"; shot 07_after_back
 # --- coba keluar: HOME ---
 adb shell input keyevent KEYCODE_HOME; sleep 2
-log "08 setelah HOME | drawer masih tampil: $(has_text 'Cari aplikasi') | focus: $(focus)"; shot 08_after_home
+log "08 setelah HOME | drawer masih tampil: $(has_text 'Tutup daftar aplikasi') | focus: $(focus)"; shot 08_after_home
 
 # --- panel (geser kiri ke kanan) ---
 swipe $((W*15/100)) $((H/2)) $((W*85/100)) $((H/2)) 250; sleep 2

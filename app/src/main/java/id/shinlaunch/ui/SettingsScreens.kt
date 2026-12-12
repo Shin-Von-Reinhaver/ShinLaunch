@@ -15,6 +15,17 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.Backup
+import androidx.compose.material.icons.filled.Dashboard
+import androidx.compose.material.icons.filled.Gesture
+import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.Security
+import androidx.compose.material.icons.filled.Speed
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -51,9 +62,11 @@ fun SettingsHost(vm: LauncherViewModel, host: HostActions) {
         SettingsScreen.ABOUT -> "Tentang dan batasan"
     }
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
-                title = { Text(title) },
+                title = { Text(title, style = MaterialTheme.typography.titleLarge) },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
                 navigationIcon = {
                     IconButton({ if (s == SettingsScreen.ROOT) vm.closeSettings() else vm.openSettings(SettingsScreen.ROOT) }) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, "Kembali")
@@ -83,10 +96,21 @@ fun SettingsHost(vm: LauncherViewModel, host: HostActions) {
 // ---------- Komponen ----------
 
 @Composable
-private fun NavRow(title: String, subtitle: String, onClick: () -> Unit) {
-    Column(Modifier.fillMaxWidth().heightIn(min = 64.dp).clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.Center) {
-        Text(title, style = MaterialTheme.typography.titleMedium)
-        Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+private fun NavRow(title: String, subtitle: String, icon: ImageVector? = null, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 64.dp).clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (icon != null) {
+            Box(Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
+                Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            }
+            Spacer(Modifier.width(16.dp))
+        }
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 }
 
@@ -161,16 +185,25 @@ private fun ColorRow(title: String, selected: Long, onSelect: (Long) -> Unit) {
 
 @Composable
 private fun RootSettings(vm: LauncherViewModel) {
-    NavRow("Profil dan akun", "Foto, nama, login Google, sinkronisasi") { vm.openSettings(SettingsScreen.PROFILE) }
-    NavRow("Grid, ikon, dan folder", "Baris/kolom, dock, ukuran, jarak, margin, bentuk ikon") { vm.openSettings(SettingsScreen.GRID) }
-    NavRow("Tema", "Terang/gelap, warna aksen, transparansi, preset") { vm.openSettings(SettingsScreen.THEME) }
-    NavRow("Gestur", "Geser atas/bawah/kiri, ketuk dua kali") { vm.openSettings(SettingsScreen.GESTURES) }
-    NavRow("App drawer", "Pengurutan, kolom, aplikasi tersembunyi") { vm.openSettings(SettingsScreen.DRAWER) }
-    NavRow("Panel", "Urutan dan visibilitas kartu, nama tampilan, agenda") { vm.openSettings(SettingsScreen.PANEL) }
-    NavRow("Animasi", "Kecepatan dan Reduce Motion") { vm.openSettings(SettingsScreen.ANIMATION) }
-    NavRow("Izin dan akses", "Notifikasi (badge), aksesibilitas (panel notifikasi), kalender, kontak") { vm.openSettings(SettingsScreen.PERMISSIONS) }
-    NavRow("Backup dan reset", "Ekspor/impor file, kembalikan ke bawaan") { vm.openSettings(SettingsScreen.BACKUP) }
-    NavRow("Tentang dan batasan", "Izin, fitur yang dibatasi Android") { vm.openSettings(SettingsScreen.ABOUT) }
+    val items = listOf(
+        Triple("Profil dan akun", "Foto, nama, login Google, sinkronisasi", Icons.Default.AccountCircle) to SettingsScreen.PROFILE,
+        Triple("Grid, ikon, dan folder", "Baris/kolom, dock, ukuran, jarak, bentuk ikon", Icons.Default.GridView) to SettingsScreen.GRID,
+        Triple("Tema", "Terang/gelap, warna aksen, transparansi, preset", Icons.Default.Palette) to SettingsScreen.THEME,
+        Triple("Gestur", "Geser atas/bawah/kiri, ketuk dua kali", Icons.Default.Gesture) to SettingsScreen.GESTURES,
+        Triple("App drawer", "Pengurutan, kolom, aplikasi tersembunyi", Icons.Default.Apps) to SettingsScreen.DRAWER,
+        Triple("Panel", "Urutan dan visibilitas kartu, agenda", Icons.Default.Dashboard) to SettingsScreen.PANEL,
+        Triple("Animasi", "Kecepatan dan Reduce Motion", Icons.Default.Speed) to SettingsScreen.ANIMATION,
+        Triple("Izin dan akses", "Badge, panel notifikasi, kalender, kontak", Icons.Default.Security) to SettingsScreen.PERMISSIONS,
+        Triple("Backup dan reset", "Ekspor/impor file, kembalikan ke bawaan", Icons.Default.Backup) to SettingsScreen.BACKUP,
+        Triple("Tentang dan batasan", "Fitur yang dibatasi Android", Icons.Default.Info) to SettingsScreen.ABOUT,
+    )
+    Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        items.forEach { (t, screen) ->
+            Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
+                NavRow(t.first, t.second, t.third) { vm.openSettings(screen) }
+            }
+        }
+    }
 }
 
 @Composable
@@ -183,6 +216,8 @@ private fun GridSettings(vm: LauncherViewModel) {
     Header("Ikon dan label")
     SliderRow("Ukuran ikon", s.iconSizeDp.toFloat(), 32f..80f, " dp") { v -> vm.updateSettings { it.copy(iconSizeDp = v.roundToInt()) } }
     SwitchRow("Tampilkan label", s.showLabels) { v -> vm.updateSettings { it.copy(showLabels = v) } }
+    SwitchRow("Kolom pencarian di Home", s.showSearchBar) { v -> vm.updateSettings { it.copy(showSearchBar = v) } }
+    SwitchRow("Jam dan tanggal di Home", s.showHomeClock) { v -> vm.updateSettings { it.copy(showHomeClock = v) } }
     SliderRow("Ukuran font label", s.labelSizeSp.toFloat(), 8f..16f, " sp") { v -> vm.updateSettings { it.copy(labelSizeSp = v.roundToInt()) } }
     SliderRow("Jarak antar ikon", s.iconSpacingDp.toFloat(), 0f..24f, " dp") { v -> vm.updateSettings { it.copy(iconSpacingDp = v.roundToInt()) } }
     ChoiceRow("Bentuk ikon", listOf("Lingkaran" to IconShape.CIRCLE, "Squircle" to IconShape.SQUIRCLE, "Membulat" to IconShape.ROUNDED, "Persegi" to IconShape.SQUARE), s.iconShape) { v -> vm.updateSettings { it.copy(iconShape = v) } }

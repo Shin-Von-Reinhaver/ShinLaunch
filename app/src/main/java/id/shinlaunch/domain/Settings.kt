@@ -24,19 +24,21 @@ data class GestureAction(val kind: GestureKind, val arg: String? = null) {
 
 data class LauncherSettings(
     // Tema
-    val themeMode: ThemeMode = ThemeMode.SYSTEM,
-    val dynamicColor: Boolean = true,
-    val accentColor: Long = 0xFF3D5AFE,
-    val cardOpacity: Float = 0.92f,
-    val cornerRadiusDp: Int = 20,
+    val themeMode: ThemeMode = ThemeMode.DARK,
+    val dynamicColor: Boolean = false,
+    val accentColor: Long = 0xFF0F6CBD,
+    val cardOpacity: Float = 0.94f,
+    val cornerRadiusDp: Int = 16,
     val customTextColor: Long = 0L,      // 0 = ikuti tema
     // Grid Home
     val rows: Int = 5,
     val cols: Int = 4,
     val dockSlots: Int = 4,
-    val iconSizeDp: Int = 52,
+    val iconSizeDp: Int = 54,
     val labelSizeSp: Int = 11,
     val showLabels: Boolean = true,
+    val showSearchBar: Boolean = true,
+    val showHomeClock: Boolean = true,
     val iconSpacingDp: Int = 4,
     val marginStartDp: Int = 8,
     val marginEndDp: Int = 8,
@@ -59,7 +61,7 @@ data class LauncherSettings(
         GestureSlot.SWIPE_LEFT to GestureAction(GestureKind.NONE),
         GestureSlot.DOUBLE_TAP to GestureAction(GestureKind.NONE),
     ),
-    val animationSpeed: Float = 1f,      // 0.5 (lambat) .. 2 (cepat)
+    val animationSpeed: Float = 1.25f,      // 0.5 (lambat) .. 2 (cepat)
     val reduceMotion: Boolean = false,
     // Panel
     val displayName: String = "",
@@ -88,6 +90,8 @@ object SettingsCodec {
         put("iconSizeDp", s.iconSizeDp.toString())
         put("labelSizeSp", s.labelSizeSp.toString())
         put("showLabels", s.showLabels.toString())
+        put("showSearchBar", s.showSearchBar.toString())
+        put("showHomeClock", s.showHomeClock.toString())
         put("iconSpacingDp", s.iconSpacingDp.toString())
         put("marginStartDp", s.marginStartDp.toString())
         put("marginEndDp", s.marginEndDp.toString())
@@ -133,6 +137,8 @@ object SettingsCodec {
             iconSizeDp = int("iconSizeDp", d.iconSizeDp, 32, 80),
             labelSizeSp = int("labelSizeSp", d.labelSizeSp, 8, 16),
             showLabels = bool("showLabels", d.showLabels),
+            showSearchBar = bool("showSearchBar", d.showSearchBar),
+            showHomeClock = bool("showHomeClock", d.showHomeClock),
             iconSpacingDp = int("iconSpacingDp", d.iconSpacingDp, 0, 24),
             marginStartDp = int("marginStartDp", d.marginStartDp, 0, 48),
             marginEndDp = int("marginEndDp", d.marginEndDp, 0, 48),
@@ -163,7 +169,8 @@ data class ThemePreset(val name: String, val mode: ThemeMode, val accent: Long, 
 
 object ThemePresets {
     val all = listOf(
-        ThemePreset("Biru Shin", ThemeMode.SYSTEM, 0xFF3D5AFE, 0.92f, 20),
+        ThemePreset("Biru Fluent", ThemeMode.DARK, 0xFF0F6CBD, 0.94f, 16),
+        ThemePreset("Terang Bersih", ThemeMode.LIGHT, 0xFF0F6CBD, 0.96f, 16),
         ThemePreset("Hutan Malam", ThemeMode.DARK, 0xFF2E7D32, 0.85f, 16),
         ThemePreset("Senja", ThemeMode.LIGHT, 0xFFEF6C00, 0.95f, 28),
         ThemePreset("Ungu Kaca", ThemeMode.DARK, 0xFF7C4DFF, 0.60f, 24),
