@@ -1,0 +1,364 @@
+1<?xml version="1.0" encoding="utf-8"?>
+2<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+3    package="id.shinlaunch"
+4    android:versionCode="1"
+5    android:versionName="0.2.0" >
+6
+7    <uses-sdk
+8        android:minSdkVersion="26"
+9        android:targetSdkVersion="34" />
+10
+11    <!-- Izin runtime: hanya diminta saat fitur terkait dipakai (kalender, kontak). -->
+12    <uses-permission android:name="android.permission.READ_CALENDAR" />
+12-->/home/runner/work/ShinLaunch/ShinLaunch/app/src/main/AndroidManifest.xml:6:5-72
+12-->/home/runner/work/ShinLaunch/ShinLaunch/app/src/main/AndroidManifest.xml:6:22-69
+13    <uses-permission android:name="android.permission.READ_CONTACTS" />
+13-->/home/runner/work/ShinLaunch/ShinLaunch/app/src/main/AndroidManifest.xml:7:5-72
+13-->/home/runner/work/ShinLaunch/ShinLaunch/app/src/main/AndroidManifest.xml:7:22-69
+14    <!-- Izin khusus sistem: pengguna harus mengaktifkannya lewat layar Usage Access. -->
+15    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" />
+15-->/home/runner/work/ShinLaunch/ShinLaunch/app/src/main/AndroidManifest.xml:9:5-11:47
+15-->/home/runner/work/ShinLaunch/ShinLaunch/app/src/main/AndroidManifest.xml:10:9-62
+16    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
+16-->/home/runner/work/ShinLaunch/ShinLaunch/app/src/main/AndroidManifest.xml:12:5-82
+16-->/home/runner/work/ShinLaunch/ShinLaunch/app/src/main/AndroidManifest.xml:12:22-79
+17
+18    <!-- Tanpa QUERY_ALL_PACKAGES: launcher cukup mengkueri aplikasi ber-LAUNCHER. -->
+19    <queries>
+19-->/home/runner/work/ShinLaunch/ShinLaunch/app/src/main/AndroidManifest.xml:15:5-40:15
+20        <intent>
+20-->/home/runner/work/ShinLaunch/ShinLaunch/app/src/main/AndroidManifest.xml:16:9-19:18
+21            <action android:name="android.intent.action.MAIN" />
+21-->/home/runner/work/ShinLaunch/ShinLaunch/app/src/main/AndroidManifest.xml:17:13-65
+21-->/home/runner/work/ShinLaunch/ShinLaunch/app/src/main/AndroidManifest.xml:17:21-62
+22
+23            <category android:name="android.intent.category.LAUNCHER" />
+23-->/home/runner/work/ShinLaunch/ShinLaunch/app/src/main/AndroidManifest.xml:18:13-73
+23-->/home/runner/work/ShinLaunch/ShinLaunch/app/src/main/AndroidManifest.xml:18:23-70
+24        </intent>
+25        <intent>
+25-->/home/runner/work/ShinLaunch/ShinLaunch/app/src/main/AndroidManifest.xml:20:9-23:18
+26            <action android:name="android.intent.action.VIEW" />
+26-->/home/runner/work/ShinLaunch/ShinLaunch/app/src/main/AndroidManifest.xml:21:13-65
+26-->/home/runner/work/ShinLaunch/ShinLaunch/app/src/main/AndroidManifest.xml:21:21-62
+27
+28            <data android:scheme="https" />
+28-->/home/runner/work/ShinLaunch/ShinLaunch/app/src/main/AndroidManifest.xml:22:13-44
+28-->/home/runner/work/ShinLaunch/ShinLaunch/app/src/main/AndroidManifest.xml:22:19-41
+29        </intent>
+30        <!-- Dipakai untuk memilih dock awal (telepon, pesan, kamera). -->
+31        <intent>
+31-->/home/runner/work/ShinLaunch/ShinLaunch/app/src/main/AndroidManifest.xml:25:9-27:18
+32            <action android:name="android.intent.action.DIAL" />
+32-->/home/runner/work/ShinLaunch/ShinLaunch/app/src/main/AndroidManifest.xml:26:13-65
+32-->/home/runner/work/ShinLaunch/ShinLaunch/app/src/main/AndroidManifest.xml:26:21-62
+33        </intent>
+34        <intent>
+34-->/home/runner/work/ShinLaunch/ShinLaunch/app/src/main/AndroidManifest.xml:28:9-31:18
+35            <action android:name="android.intent.action.SENDTO" />
+35-->/home/runner/work/ShinLaunch/ShinLaunch/app/src/main/AndroidManifest.xml:29:13-67
+35-->/home/runner/work/ShinLaunch/ShinLaunch/app/src/main/AndroidManifest.xml:29:21-64
+36
+37            <data android:scheme="smsto" />
+37-->/home/runner/work/ShinLaunch/ShinLaunch/app/src/main/AndroidManifest.xml:22:13-44
+37-->/home/runner/work/ShinLaunch/ShinLaunch/app/src/main/AndroidManifest.xml:22:19-41
+38        </intent>
+39        <intent>
+39-->/home/runner/work/ShinLaunch/ShinLaunch/app/src/main/AndroidManifest.xml:32:9-34:18
+40            <action android:name="android.media.action.IMAGE_CAPTURE" />
+40-->/home/runner/work/ShinLaunch/ShinLaunch/app/src/main/AndroidManifest.xml:33:13-73
+40-->/home/runner/work/ShinLaunch/ShinLaunch/app/src/main/AndroidManifest.xml:33:21-70
+41        </intent>
+42        <intent>
+42-->/home/runner/work/ShinLaunch/ShinLaunch/app/src/main/AndroidManifest.xml:35:9-39:18
+43            <action android:name="android.intent.action.VIEW" />
+43-->/home/runner/work/ShinLaunch/ShinLaunch/app/src/main/AndroidManifest.xml:21:13-65
+43-->/home/runner/work/ShinLaunch/ShinLaunch/app/src/main/AndroidManifest.xml:21:21-62
+44
+45            <data android:scheme="content" />
+45-->/home/runner/work/ShinLaunch/ShinLaunch/app/src/main/AndroidManifest.xml:22:13-44
+45-->/home/runner/work/ShinLaunch/ShinLaunch/app/src/main/AndroidManifest.xml:22:19-41
+46            <data android:mimeType="vnd.android.cursor.item/event" />
+46-->/home/runner/work/ShinLaunch/ShinLaunch/app/src/main/AndroidManifest.xml:22:13-44
+46-->/home/runner/work/ShinLaunch/ShinLaunch/app/src/main/AndroidManifest.xml:38:19-67
+47        </intent>
+48    </queries>
+49
+50    <permission
+50-->[androidx.core:core:1.13.1] /home/runner/.gradle/caches/8.9/transforms/1713a804a394d8daf3aba1cca5f7db11/transformed/core-1.13.1/AndroidManifest.xml:22:5-24:47
+51        android:name="id.shinlaunch.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+51-->[androidx.core:core:1.13.1] /home/runner/.gradle/caches/8.9/transforms/1713a804a394d8daf3aba1cca5f7db11/transformed/core-1.13.1/AndroidManifest.xml:23:9-81
+52        android:protectionLevel="signature" />
+52-->[androidx.core:core:1.13.1] /home/runner/.gradle/caches/8.9/transforms/1713a804a394d8daf3aba1cca5f7db11/transformed/core-1.13.1/AndroidManifest.xml:24:9-44
+53
+54    <uses-permission android:name="id.shinlaunch.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION" />
+54-->[androidx.core:core:1.13.1] /home/runner/.gradle/caches/8.9/transforms/1713a804a394d8daf3aba1cca5f7db11/transformed/core-1.13.1/AndroidManifest.xml:26:5-97
+54-->[androidx.core:core:1.13.1] /home/runner/.gradle/caches/8.9/transforms/1713a804a394d8daf3aba1cca5f7db11/transformed/core-1.13.1/AndroidManifest.xml:26:22-94
+55
+56    <application
+56-->/home/runner/work/ShinLaunch/ShinLaunch/app/src/main/AndroidManifest.xml:42:5-106:19
+57        android:allowBackup="false"
+57-->/home/runner/work/ShinLaunch/ShinLaunch/app/src/main/AndroidManifest.xml:43:9-36
+58        android:appComponentFactory="androidx.core.app.CoreComponentFactory"
+58-->[androidx.core:core:1.13.1] /home/runner/.gradle/caches/8.9/transforms/1713a804a394d8daf3aba1cca5f7db11/transformed/core-1.13.1/AndroidManifest.xml:28:18-86
+59        android:debuggable="true"
+60        android:extractNativeLibs="false"
+61        android:icon="@mipmap/ic_launcher"
+61-->/home/runner/work/ShinLaunch/ShinLaunch/app/src/main/AndroidManifest.xml:44:9-43
+62        android:label="@string/app_name"
+62-->/home/runner/work/ShinLaunch/ShinLaunch/app/src/main/AndroidManifest.xml:45:9-41
+63        android:roundIcon="@mipmap/ic_launcher_round"
+63-->/home/runner/work/ShinLaunch/ShinLaunch/app/src/main/AndroidManifest.xml:46:9-54
+64        android:supportsRtl="true"
+64-->/home/runner/work/ShinLaunch/ShinLaunch/app/src/main/AndroidManifest.xml:47:9-35
+65        android:theme="@style/Theme.ShinLaunch" >
+65-->/home/runner/work/ShinLaunch/ShinLaunch/app/src/main/AndroidManifest.xml:48:9-48
+66        <activity
+66-->/home/runner/work/ShinLaunch/ShinLaunch/app/src/main/AndroidManifest.xml:50:9-67:20
+67            android:name="id.shinlaunch.MainActivity"
+67-->/home/runner/work/ShinLaunch/ShinLaunch/app/src/main/AndroidManifest.xml:51:13-41
+68            android:clearTaskOnLaunch="true"
+68-->/home/runner/work/ShinLaunch/ShinLaunch/app/src/main/AndroidManifest.xml:54:13-45
+69            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|smallestScreenSize|screenLayout|uiMode|fontScale"
+69-->/home/runner/work/ShinLaunch/ShinLaunch/app/src/main/AndroidManifest.xml:60:13-132
+70            android:excludeFromRecents="true"
+70-->/home/runner/work/ShinLaunch/ShinLaunch/app/src/main/AndroidManifest.xml:57:13-46
+71            android:exported="true"
+71-->/home/runner/work/ShinLaunch/ShinLaunch/app/src/main/AndroidManifest.xml:52:13-36
+72            android:launchMode="singleTask"
+72-->/home/runner/work/ShinLaunch/ShinLaunch/app/src/main/AndroidManifest.xml:53:13-44
+73            android:resumeWhilePausing="true"
+73-->/home/runner/work/ShinLaunch/ShinLaunch/app/src/main/AndroidManifest.xml:55:13-46
+74            android:screenOrientation="portrait"
+74-->/home/runner/work/ShinLaunch/ShinLaunch/app/src/main/AndroidManifest.xml:58:13-49
+75            android:stateNotNeeded="true"
+75-->/home/runner/work/ShinLaunch/ShinLaunch/app/src/main/AndroidManifest.xml:56:13-42
+76            android:windowSoftInputMode="adjustPan" >
+76-->/home/runner/work/ShinLaunch/ShinLaunch/app/src/main/AndroidManifest.xml:59:13-52
+77            <intent-filter>
+77-->/home/runner/work/ShinLaunch/ShinLaunch/app/src/main/AndroidManifest.xml:61:13-66:29
+78                <action android:name="android.intent.action.MAIN" />
+78-->/home/runner/work/ShinLaunch/ShinLaunch/app/src/main/AndroidManifest.xml:17:13-65
+78-->/home/runner/work/ShinLaunch/ShinLaunch/app/src/main/AndroidManifest.xml:17:21-62
+79
+80                <category android:name="android.intent.category.HOME" />
+80-->/home/runner/work/ShinLaunch/ShinLaunch/app/src/main/AndroidManifest.xml:63:17-73
+80-->/home/runner/work/ShinLaunch/ShinLaunch/app/src/main/AndroidManifest.xml:63:27-70
+81                <category android:name="android.intent.category.DEFAULT" />
+81-->/home/runner/work/ShinLaunch/ShinLaunch/app/src/main/AndroidManifest.xml:64:17-76
+81-->/home/runner/work/ShinLaunch/ShinLaunch/app/src/main/AndroidManifest.xml:64:27-73
+82                <category android:name="android.intent.category.LAUNCHER" />
+82-->/home/runner/work/ShinLaunch/ShinLaunch/app/src/main/AndroidManifest.xml:18:13-73
+82-->/home/runner/work/ShinLaunch/ShinLaunch/app/src/main/AndroidManifest.xml:18:23-70
+83            </intent-filter>
+84        </activity>
+85
+86        <!-- Akses Notifikasi: hanya menghitung notifikasi per aplikasi untuk badge. -->
+87        <service
+87-->/home/runner/work/ShinLaunch/ShinLaunch/app/src/main/AndroidManifest.xml:70:9-78:19
+88            android:name="id.shinlaunch.platform.NotificationBadgeService"
+88-->/home/runner/work/ShinLaunch/ShinLaunch/app/src/main/AndroidManifest.xml:71:13-62
+89            android:exported="true"
+89-->/home/runner/work/ShinLaunch/ShinLaunch/app/src/main/AndroidManifest.xml:72:13-36
+90            android:label="@string/app_name"
+90-->/home/runner/work/ShinLaunch/ShinLaunch/app/src/main/AndroidManifest.xml:73:13-45
+91            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE" >
+91-->/home/runner/work/ShinLaunch/ShinLaunch/app/src/main/AndroidManifest.xml:74:13-87
+92            <intent-filter>
+92-->/home/runner/work/ShinLaunch/ShinLaunch/app/src/main/AndroidManifest.xml:75:13-77:29
+93                <action android:name="android.service.notification.NotificationListenerService" />
+93-->/home/runner/work/ShinLaunch/ShinLaunch/app/src/main/AndroidManifest.xml:76:17-99
+93-->/home/runner/work/ShinLaunch/ShinLaunch/app/src/main/AndroidManifest.xml:76:25-96
+94            </intent-filter>
+95        </service>
+96
+97        <!-- Aksesibilitas minimal: hanya tindakan global (panel notifikasi, pengaturan cepat, kunci layar). -->
+98        <service
+98-->/home/runner/work/ShinLaunch/ShinLaunch/app/src/main/AndroidManifest.xml:81:9-92:19
+99            android:name="id.shinlaunch.platform.ShinAccessibilityService"
+99-->/home/runner/work/ShinLaunch/ShinLaunch/app/src/main/AndroidManifest.xml:82:13-62
+100            android:exported="true"
+100-->/home/runner/work/ShinLaunch/ShinLaunch/app/src/main/AndroidManifest.xml:83:13-36
+101            android:label="@string/app_name"
+101-->/home/runner/work/ShinLaunch/ShinLaunch/app/src/main/AndroidManifest.xml:84:13-45
+102            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE" >
+102-->/home/runner/work/ShinLaunch/ShinLaunch/app/src/main/AndroidManifest.xml:85:13-79
+103            <intent-filter>
+103-->/home/runner/work/ShinLaunch/ShinLaunch/app/src/main/AndroidManifest.xml:86:13-88:29
+104                <action android:name="android.accessibilityservice.AccessibilityService" />
+104-->/home/runner/work/ShinLaunch/ShinLaunch/app/src/main/AndroidManifest.xml:87:17-92
+104-->/home/runner/work/ShinLaunch/ShinLaunch/app/src/main/AndroidManifest.xml:87:25-89
+105            </intent-filter>
+106
+107            <meta-data
+107-->/home/runner/work/ShinLaunch/ShinLaunch/app/src/main/AndroidManifest.xml:89:13-91:65
+108                android:name="android.accessibilityservice"
+108-->/home/runner/work/ShinLaunch/ShinLaunch/app/src/main/AndroidManifest.xml:90:17-60
+109                android:resource="@xml/accessibility_service" />
+109-->/home/runner/work/ShinLaunch/ShinLaunch/app/src/main/AndroidManifest.xml:91:17-62
+110        </service>
+111
+112        <!-- Device Admin resmi: hanya dipakai untuk gestur "kunci layar" (lockNow). -->
+113        <receiver
+113-->/home/runner/work/ShinLaunch/ShinLaunch/app/src/main/AndroidManifest.xml:95:9-105:20
+114            android:name="id.shinlaunch.platform.LockAdminReceiver"
+114-->/home/runner/work/ShinLaunch/ShinLaunch/app/src/main/AndroidManifest.xml:96:13-55
+115            android:exported="true"
+115-->/home/runner/work/ShinLaunch/ShinLaunch/app/src/main/AndroidManifest.xml:97:13-36
+116            android:permission="android.permission.BIND_DEVICE_ADMIN" >
+116-->/home/runner/work/ShinLaunch/ShinLaunch/app/src/main/AndroidManifest.xml:98:13-70
+117            <meta-data
+117-->/home/runner/work/ShinLaunch/ShinLaunch/app/src/main/AndroidManifest.xml:99:13-101:56
+118                android:name="android.app.device_admin"
+118-->/home/runner/work/ShinLaunch/ShinLaunch/app/src/main/AndroidManifest.xml:100:17-56
+119                android:resource="@xml/device_admin" />
+119-->/home/runner/work/ShinLaunch/ShinLaunch/app/src/main/AndroidManifest.xml:101:17-53
+120
+121            <intent-filter>
+121-->/home/runner/work/ShinLaunch/ShinLaunch/app/src/main/AndroidManifest.xml:102:13-104:29
+122                <action android:name="android.app.action.DEVICE_ADMIN_ENABLED" />
+122-->/home/runner/work/ShinLaunch/ShinLaunch/app/src/main/AndroidManifest.xml:103:17-82
+122-->/home/runner/work/ShinLaunch/ShinLaunch/app/src/main/AndroidManifest.xml:103:25-79
+123            </intent-filter>
+124        </receiver>
+125
+126        <service
+126-->[androidx.credentials:credentials-play-services-auth:1.3.0] /home/runner/.gradle/caches/8.9/transforms/8458c06914a85ceed9c5dbf303f8aa47/transformed/credentials-play-services-auth-1.3.0/AndroidManifest.xml:24:9-32:19
+127            android:name="androidx.credentials.playservices.CredentialProviderMetadataHolder"
+127-->[androidx.credentials:credentials-play-services-auth:1.3.0] /home/runner/.gradle/caches/8.9/transforms/8458c06914a85ceed9c5dbf303f8aa47/transformed/credentials-play-services-auth-1.3.0/AndroidManifest.xml:25:13-94
+128            android:enabled="true"
+128-->[androidx.credentials:credentials-play-services-auth:1.3.0] /home/runner/.gradle/caches/8.9/transforms/8458c06914a85ceed9c5dbf303f8aa47/transformed/credentials-play-services-auth-1.3.0/AndroidManifest.xml:26:13-35
+129            android:exported="false" >
+129-->[androidx.credentials:credentials-play-services-auth:1.3.0] /home/runner/.gradle/caches/8.9/transforms/8458c06914a85ceed9c5dbf303f8aa47/transformed/credentials-play-services-auth-1.3.0/AndroidManifest.xml:27:13-37
+130            <meta-data
+130-->[androidx.credentials:credentials-play-services-auth:1.3.0] /home/runner/.gradle/caches/8.9/transforms/8458c06914a85ceed9c5dbf303f8aa47/transformed/credentials-play-services-auth-1.3.0/AndroidManifest.xml:29:13-31:104
+131                android:name="androidx.credentials.CREDENTIAL_PROVIDER_KEY"
+131-->[androidx.credentials:credentials-play-services-auth:1.3.0] /home/runner/.gradle/caches/8.9/transforms/8458c06914a85ceed9c5dbf303f8aa47/transformed/credentials-play-services-auth-1.3.0/AndroidManifest.xml:30:17-76
+132                android:value="androidx.credentials.playservices.CredentialProviderPlayServicesImpl" />
+132-->[androidx.credentials:credentials-play-services-auth:1.3.0] /home/runner/.gradle/caches/8.9/transforms/8458c06914a85ceed9c5dbf303f8aa47/transformed/credentials-play-services-auth-1.3.0/AndroidManifest.xml:31:17-101
+133        </service>
+134
+135        <activity
+135-->[androidx.credentials:credentials-play-services-auth:1.3.0] /home/runner/.gradle/caches/8.9/transforms/8458c06914a85ceed9c5dbf303f8aa47/transformed/credentials-play-services-auth-1.3.0/AndroidManifest.xml:34:9-41:20
+136            android:name="androidx.credentials.playservices.HiddenActivity"
+136-->[androidx.credentials:credentials-play-services-auth:1.3.0] /home/runner/.gradle/caches/8.9/transforms/8458c06914a85ceed9c5dbf303f8aa47/transformed/credentials-play-services-auth-1.3.0/AndroidManifest.xml:35:13-76
+137            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
+137-->[androidx.credentials:credentials-play-services-auth:1.3.0] /home/runner/.gradle/caches/8.9/transforms/8458c06914a85ceed9c5dbf303f8aa47/transformed/credentials-play-services-auth-1.3.0/AndroidManifest.xml:36:13-87
+138            android:enabled="true"
+138-->[androidx.credentials:credentials-play-services-auth:1.3.0] /home/runner/.gradle/caches/8.9/transforms/8458c06914a85ceed9c5dbf303f8aa47/transformed/credentials-play-services-auth-1.3.0/AndroidManifest.xml:37:13-35
+139            android:exported="false"
+139-->[androidx.credentials:credentials-play-services-auth:1.3.0] /home/runner/.gradle/caches/8.9/transforms/8458c06914a85ceed9c5dbf303f8aa47/transformed/credentials-play-services-auth-1.3.0/AndroidManifest.xml:38:13-37
+140            android:fitsSystemWindows="true"
+140-->[androidx.credentials:credentials-play-services-auth:1.3.0] /home/runner/.gradle/caches/8.9/transforms/8458c06914a85ceed9c5dbf303f8aa47/transformed/credentials-play-services-auth-1.3.0/AndroidManifest.xml:39:13-45
+141            android:theme="@style/Theme.Hidden" >
+141-->[androidx.credentials:credentials-play-services-auth:1.3.0] /home/runner/.gradle/caches/8.9/transforms/8458c06914a85ceed9c5dbf303f8aa47/transformed/credentials-play-services-auth-1.3.0/AndroidManifest.xml:40:13-48
+142        </activity>
+143        <activity
+143-->[com.google.android.gms:play-services-auth:21.2.0] /home/runner/.gradle/caches/8.9/transforms/58e436dc6d1351c7148e9198da90dc27/transformed/play-services-auth-21.2.0/AndroidManifest.xml:23:9-27:75
+144            android:name="com.google.android.gms.auth.api.signin.internal.SignInHubActivity"
+144-->[com.google.android.gms:play-services-auth:21.2.0] /home/runner/.gradle/caches/8.9/transforms/58e436dc6d1351c7148e9198da90dc27/transformed/play-services-auth-21.2.0/AndroidManifest.xml:24:13-93
+145            android:excludeFromRecents="true"
+145-->[com.google.android.gms:play-services-auth:21.2.0] /home/runner/.gradle/caches/8.9/transforms/58e436dc6d1351c7148e9198da90dc27/transformed/play-services-auth-21.2.0/AndroidManifest.xml:25:13-46
+146            android:exported="false"
+146-->[com.google.android.gms:play-services-auth:21.2.0] /home/runner/.gradle/caches/8.9/transforms/58e436dc6d1351c7148e9198da90dc27/transformed/play-services-auth-21.2.0/AndroidManifest.xml:26:13-37
+147            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+147-->[com.google.android.gms:play-services-auth:21.2.0] /home/runner/.gradle/caches/8.9/transforms/58e436dc6d1351c7148e9198da90dc27/transformed/play-services-auth-21.2.0/AndroidManifest.xml:27:13-72
+148        <!--
+149            Service handling Google Sign-In user revocation. For apps that do not integrate with
+150            Google Sign-In, this service will never be started.
+151        -->
+152        <service
+152-->[com.google.android.gms:play-services-auth:21.2.0] /home/runner/.gradle/caches/8.9/transforms/58e436dc6d1351c7148e9198da90dc27/transformed/play-services-auth-21.2.0/AndroidManifest.xml:33:9-37:51
+153            android:name="com.google.android.gms.auth.api.signin.RevocationBoundService"
+153-->[com.google.android.gms:play-services-auth:21.2.0] /home/runner/.gradle/caches/8.9/transforms/58e436dc6d1351c7148e9198da90dc27/transformed/play-services-auth-21.2.0/AndroidManifest.xml:34:13-89
+154            android:exported="true"
+154-->[com.google.android.gms:play-services-auth:21.2.0] /home/runner/.gradle/caches/8.9/transforms/58e436dc6d1351c7148e9198da90dc27/transformed/play-services-auth-21.2.0/AndroidManifest.xml:35:13-36
+155            android:permission="com.google.android.gms.auth.api.signin.permission.REVOCATION_NOTIFICATION"
+155-->[com.google.android.gms:play-services-auth:21.2.0] /home/runner/.gradle/caches/8.9/transforms/58e436dc6d1351c7148e9198da90dc27/transformed/play-services-auth-21.2.0/AndroidManifest.xml:36:13-107
+156            android:visibleToInstantApps="true" />
+156-->[com.google.android.gms:play-services-auth:21.2.0] /home/runner/.gradle/caches/8.9/transforms/58e436dc6d1351c7148e9198da90dc27/transformed/play-services-auth-21.2.0/AndroidManifest.xml:37:13-48
+157
+158        <activity
+158-->[com.google.android.gms:play-services-base:18.3.0] /home/runner/.gradle/caches/8.9/transforms/f046ba885f8ced85e5fc8a34be08f729/transformed/play-services-base-18.3.0/AndroidManifest.xml:20:9-22:45
+159            android:name="com.google.android.gms.common.api.GoogleApiActivity"
+159-->[com.google.android.gms:play-services-base:18.3.0] /home/runner/.gradle/caches/8.9/transforms/f046ba885f8ced85e5fc8a34be08f729/transformed/play-services-base-18.3.0/AndroidManifest.xml:20:19-85
+160            android:exported="false"
+160-->[com.google.android.gms:play-services-base:18.3.0] /home/runner/.gradle/caches/8.9/transforms/f046ba885f8ced85e5fc8a34be08f729/transformed/play-services-base-18.3.0/AndroidManifest.xml:22:19-43
+161            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+161-->[com.google.android.gms:play-services-base:18.3.0] /home/runner/.gradle/caches/8.9/transforms/f046ba885f8ced85e5fc8a34be08f729/transformed/play-services-base-18.3.0/AndroidManifest.xml:21:19-78
+162
+163        <meta-data
+163-->[com.google.android.gms:play-services-basement:18.3.0] /home/runner/.gradle/caches/8.9/transforms/c1292dcfe8a7759a5b96170b362b3667/transformed/play-services-basement-18.3.0/AndroidManifest.xml:21:9-23:69
+164            android:name="com.google.android.gms.version"
+164-->[com.google.android.gms:play-services-basement:18.3.0] /home/runner/.gradle/caches/8.9/transforms/c1292dcfe8a7759a5b96170b362b3667/transformed/play-services-basement-18.3.0/AndroidManifest.xml:22:13-58
+165            android:value="@integer/google_play_services_version" />
+165-->[com.google.android.gms:play-services-basement:18.3.0] /home/runner/.gradle/caches/8.9/transforms/c1292dcfe8a7759a5b96170b362b3667/transformed/play-services-basement-18.3.0/AndroidManifest.xml:23:13-66
+166
+167        <provider
+167-->[androidx.emoji2:emoji2:1.3.0] /home/runner/.gradle/caches/8.9/transforms/c3d19aa7945252a0652febd6a7e31c96/transformed/emoji2-1.3.0/AndroidManifest.xml:24:9-32:20
+168            android:name="androidx.startup.InitializationProvider"
+168-->[androidx.emoji2:emoji2:1.3.0] /home/runner/.gradle/caches/8.9/transforms/c3d19aa7945252a0652febd6a7e31c96/transformed/emoji2-1.3.0/AndroidManifest.xml:25:13-67
+169            android:authorities="id.shinlaunch.androidx-startup"
+169-->[androidx.emoji2:emoji2:1.3.0] /home/runner/.gradle/caches/8.9/transforms/c3d19aa7945252a0652febd6a7e31c96/transformed/emoji2-1.3.0/AndroidManifest.xml:26:13-68
+170            android:exported="false" >
+170-->[androidx.emoji2:emoji2:1.3.0] /home/runner/.gradle/caches/8.9/transforms/c3d19aa7945252a0652febd6a7e31c96/transformed/emoji2-1.3.0/AndroidManifest.xml:27:13-37
+171            <meta-data
+171-->[androidx.emoji2:emoji2:1.3.0] /home/runner/.gradle/caches/8.9/transforms/c3d19aa7945252a0652febd6a7e31c96/transformed/emoji2-1.3.0/AndroidManifest.xml:29:13-31:52
+172                android:name="androidx.emoji2.text.EmojiCompatInitializer"
+172-->[androidx.emoji2:emoji2:1.3.0] /home/runner/.gradle/caches/8.9/transforms/c3d19aa7945252a0652febd6a7e31c96/transformed/emoji2-1.3.0/AndroidManifest.xml:30:17-75
+173                android:value="androidx.startup" />
+173-->[androidx.emoji2:emoji2:1.3.0] /home/runner/.gradle/caches/8.9/transforms/c3d19aa7945252a0652febd6a7e31c96/transformed/emoji2-1.3.0/AndroidManifest.xml:31:17-49
+174            <meta-data
+174-->[androidx.lifecycle:lifecycle-process:2.8.6] /home/runner/.gradle/caches/8.9/transforms/f42e210de1325ced980bd3f3fde62716/transformed/lifecycle-process-2.8.6/AndroidManifest.xml:29:13-31:52
+175                android:name="androidx.lifecycle.ProcessLifecycleInitializer"
+175-->[androidx.lifecycle:lifecycle-process:2.8.6] /home/runner/.gradle/caches/8.9/transforms/f42e210de1325ced980bd3f3fde62716/transformed/lifecycle-process-2.8.6/AndroidManifest.xml:30:17-78
+176                android:value="androidx.startup" />
+176-->[androidx.lifecycle:lifecycle-process:2.8.6] /home/runner/.gradle/caches/8.9/transforms/f42e210de1325ced980bd3f3fde62716/transformed/lifecycle-process-2.8.6/AndroidManifest.xml:31:17-49
+177            <meta-data
+177-->[androidx.profileinstaller:profileinstaller:1.3.1] /home/runner/.gradle/caches/8.9/transforms/25946e33519c35878b5181c62b5ec3c1/transformed/profileinstaller-1.3.1/AndroidManifest.xml:29:13-31:52
+178                android:name="androidx.profileinstaller.ProfileInstallerInitializer"
+178-->[androidx.profileinstaller:profileinstaller:1.3.1] /home/runner/.gradle/caches/8.9/transforms/25946e33519c35878b5181c62b5ec3c1/transformed/profileinstaller-1.3.1/AndroidManifest.xml:30:17-85
+179                android:value="androidx.startup" />
+179-->[androidx.profileinstaller:profileinstaller:1.3.1] /home/runner/.gradle/caches/8.9/transforms/25946e33519c35878b5181c62b5ec3c1/transformed/profileinstaller-1.3.1/AndroidManifest.xml:31:17-49
+180        </provider>
+181
+182        <receiver
+182-->[androidx.profileinstaller:profileinstaller:1.3.1] /home/runner/.gradle/caches/8.9/transforms/25946e33519c35878b5181c62b5ec3c1/transformed/profileinstaller-1.3.1/AndroidManifest.xml:34:9-52:20
+183            android:name="androidx.profileinstaller.ProfileInstallReceiver"
+183-->[androidx.profileinstaller:profileinstaller:1.3.1] /home/runner/.gradle/caches/8.9/transforms/25946e33519c35878b5181c62b5ec3c1/transformed/profileinstaller-1.3.1/AndroidManifest.xml:35:13-76
+184            android:directBootAware="false"
+184-->[androidx.profileinstaller:profileinstaller:1.3.1] /home/runner/.gradle/caches/8.9/transforms/25946e33519c35878b5181c62b5ec3c1/transformed/profileinstaller-1.3.1/AndroidManifest.xml:36:13-44
+185            android:enabled="true"
+185-->[androidx.profileinstaller:profileinstaller:1.3.1] /home/runner/.gradle/caches/8.9/transforms/25946e33519c35878b5181c62b5ec3c1/transformed/profileinstaller-1.3.1/AndroidManifest.xml:37:13-35
+186            android:exported="true"
+186-->[androidx.profileinstaller:profileinstaller:1.3.1] /home/runner/.gradle/caches/8.9/transforms/25946e33519c35878b5181c62b5ec3c1/transformed/profileinstaller-1.3.1/AndroidManifest.xml:38:13-36
+187            android:permission="android.permission.DUMP" >
+187-->[androidx.profileinstaller:profileinstaller:1.3.1] /home/runner/.gradle/caches/8.9/transforms/25946e33519c35878b5181c62b5ec3c1/transformed/profileinstaller-1.3.1/AndroidManifest.xml:39:13-57
+188            <intent-filter>
+188-->[androidx.profileinstaller:profileinstaller:1.3.1] /home/runner/.gradle/caches/8.9/transforms/25946e33519c35878b5181c62b5ec3c1/transformed/profileinstaller-1.3.1/AndroidManifest.xml:40:13-42:29
+189                <action android:name="androidx.profileinstaller.action.INSTALL_PROFILE" />
+189-->[androidx.profileinstaller:profileinstaller:1.3.1] /home/runner/.gradle/caches/8.9/transforms/25946e33519c35878b5181c62b5ec3c1/transformed/profileinstaller-1.3.1/AndroidManifest.xml:41:17-91
+189-->[androidx.profileinstaller:profileinstaller:1.3.1] /home/runner/.gradle/caches/8.9/transforms/25946e33519c35878b5181c62b5ec3c1/transformed/profileinstaller-1.3.1/AndroidManifest.xml:41:25-88
+190            </intent-filter>
+191            <intent-filter>
+191-->[androidx.profileinstaller:profileinstaller:1.3.1] /home/runner/.gradle/caches/8.9/transforms/25946e33519c35878b5181c62b5ec3c1/transformed/profileinstaller-1.3.1/AndroidManifest.xml:43:13-45:29
+192                <action android:name="androidx.profileinstaller.action.SKIP_FILE" />
+192-->[androidx.profileinstaller:profileinstaller:1.3.1] /home/runner/.gradle/caches/8.9/transforms/25946e33519c35878b5181c62b5ec3c1/transformed/profileinstaller-1.3.1/AndroidManifest.xml:44:17-85
+192-->[androidx.profileinstaller:profileinstaller:1.3.1] /home/runner/.gradle/caches/8.9/transforms/25946e33519c35878b5181c62b5ec3c1/transformed/profileinstaller-1.3.1/AndroidManifest.xml:44:25-82
+193            </intent-filter>
+194            <intent-filter>
+194-->[androidx.profileinstaller:profileinstaller:1.3.1] /home/runner/.gradle/caches/8.9/transforms/25946e33519c35878b5181c62b5ec3c1/transformed/profileinstaller-1.3.1/AndroidManifest.xml:46:13-48:29
+195                <action android:name="androidx.profileinstaller.action.SAVE_PROFILE" />
+195-->[androidx.profileinstaller:profileinstaller:1.3.1] /home/runner/.gradle/caches/8.9/transforms/25946e33519c35878b5181c62b5ec3c1/transformed/profileinstaller-1.3.1/AndroidManifest.xml:47:17-88
+195-->[androidx.profileinstaller:profileinstaller:1.3.1] /home/runner/.gradle/caches/8.9/transforms/25946e33519c35878b5181c62b5ec3c1/transformed/profileinstaller-1.3.1/AndroidManifest.xml:47:25-85
+196            </intent-filter>
+197            <intent-filter>
+197-->[androidx.profileinstaller:profileinstaller:1.3.1] /home/runner/.gradle/caches/8.9/transforms/25946e33519c35878b5181c62b5ec3c1/transformed/profileinstaller-1.3.1/AndroidManifest.xml:49:13-51:29
+198                <action android:name="androidx.profileinstaller.action.BENCHMARK_OPERATION" />
+198-->[androidx.profileinstaller:profileinstaller:1.3.1] /home/runner/.gradle/caches/8.9/transforms/25946e33519c35878b5181c62b5ec3c1/transformed/profileinstaller-1.3.1/AndroidManifest.xml:50:17-95
+198-->[androidx.profileinstaller:profileinstaller:1.3.1] /home/runner/.gradle/caches/8.9/transforms/25946e33519c35878b5181c62b5ec3c1/transformed/profileinstaller-1.3.1/AndroidManifest.xml:50:25-92
+199            </intent-filter>
+200        </receiver>
+201    </application>
+202
+203</manifest>

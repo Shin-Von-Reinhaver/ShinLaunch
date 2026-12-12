@@ -1,0 +1,12 @@
+screen 1080x2340
+installed
+Success
+01 focus: topResumedActivity=ActivityRecord{8a3d8a5 u0 id.shinlaunch/.MainActivity t8}
+dialog akses tampil: yes
+03 setelah swipe atas | drawer tampil: no | focus: topResumedActivity=ActivityRecord{8a3d8a5 u0 id.shinlaunch/.MainActivity t8}
+04 scroll drawer | drawer tampil: no
+06 setelah swipe turun | drawer masih tampil: no | focus: topResumedActivity=ActivityRecord{8a3d8a5 u0 id.shinlaunch/.MainActivity t8}
+07 setelah BACK | drawer masih tampil: no | focus: topResumedActivity=ActivityRecord{f091f0e u0 id.shinlaunch/.MainActivity t12}
+08 setelah HOME | drawer masih tampil: no | focus: topResumedActivity=ActivityRecord{f091f0e u0 id.shinlaunch/.MainActivity t12}
+menu latar tampil: yes
+selesai
