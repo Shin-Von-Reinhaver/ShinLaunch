@@ -5,6 +5,7 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.input.pointer.util.VelocityTracker
@@ -153,5 +154,40 @@ fun BadgedIcon(component: String, size: Dp, count: Int, mode: id.shinlaunch.doma
     Box {
         AppIcon(component, size)
         BadgeMark(count, mode, Modifier.align(Alignment.TopEnd))
+    }
+}
+
+class ActionItem(val label: String, val icon: androidx.compose.ui.graphics.vector.ImageVector, val destructive: Boolean = false, val onClick: () -> Unit)
+
+/** Dialog aksi bergaya modern: judul + baris berikon (menggantikan daftar tombol teks biasa). */
+@Composable
+fun ActionDialog(title: String, actions: List<ActionItem>, onDismiss: () -> Unit) {
+    androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
+        androidx.compose.material3.Surface(
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
+            color = androidx.compose.material3.MaterialTheme.colorScheme.surface,
+        ) {
+            androidx.compose.foundation.layout.Column(Modifier.padding(vertical = 12.dp)) {
+                androidx.compose.material3.Text(
+                    title, style = androidx.compose.material3.MaterialTheme.typography.titleMedium, maxLines = 1,
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+                )
+                actions.forEach { a ->
+                    val tint = if (a.destructive) androidx.compose.material3.MaterialTheme.colorScheme.error
+                    else androidx.compose.material3.MaterialTheme.colorScheme.primary
+                    androidx.compose.foundation.layout.Row(
+                        Modifier.fillMaxWidth().defaultMinSize(minHeight = 52.dp).clickable { a.onClick() }.padding(horizontal = 20.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        androidx.compose.material3.Icon(a.icon, contentDescription = null, tint = tint)
+                        androidx.compose.foundation.layout.Spacer(Modifier.width(16.dp))
+                        androidx.compose.material3.Text(
+                            a.label, style = androidx.compose.material3.MaterialTheme.typography.bodyLarge,
+                            color = if (a.destructive) tint else androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
+                }
+            }
+        }
     }
 }

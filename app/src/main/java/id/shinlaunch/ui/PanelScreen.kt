@@ -434,8 +434,9 @@ private fun WeatherCard(vm: LauncherViewModel, host: HostActions) {
     val current = widgets.firstOrNull { it.slot == "WEATHER" }
     CardFrame("Cuaca", CardId.WEATHER, vm, extra = listOf("Ganti widget cuaca" to { picking = true })) {
         if (current == null) {
-            Text("Cuaca ditampilkan lewat widget dari aplikasi cuaca pilihan Anda, jadi ShinLaunch tidak memanggil API cuaca dan tidak meminta lokasi. Pasang dulu aplikasi cuaca bila belum ada.", style = MaterialTheme.typography.bodyMedium)
-            Button({ picking = true }) { Text("Pilih widget cuaca") }
+            Text("Tampilkan cuaca dari aplikasi cuaca Anda lewat widget; ShinLaunch tidak meminta lokasi.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.height(8.dp))
+            FilledTonalButton({ picking = true }) { Text("Pilih widget cuaca") }
         } else {
             WidgetItem(vm, host, current)
         }

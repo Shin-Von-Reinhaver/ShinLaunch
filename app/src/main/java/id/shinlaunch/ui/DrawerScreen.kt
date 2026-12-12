@@ -20,6 +20,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -32,7 +36,9 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
+import kotlin.math.roundToInt
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -59,6 +65,8 @@ class SheetControl(
     val onSettle: (Float) -> Unit,
     val isFullyOpen: () -> Boolean,
     val close: () -> Unit,
+    /** 0..1; dipakai agar jarak status bar ikut membesar saat lembar naik (tanpa celah kosong). */
+    val progress: () -> Float = { 1f },
 )
 
 private val TabLabels = listOf("Semua", "Sering dipakai", "Baru")
@@ -117,7 +125,14 @@ fun DrawerScreen(vm: LauncherViewModel, host: HostActions, sheet: SheetControl) 
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         color = MaterialTheme.colorScheme.background,
     ) {
-        Column(Modifier.fillMaxSize().statusBarsPadding()) {
+        val statusTopPx = WindowInsets.statusBars.getTop(androidx.compose.ui.platform.LocalDensity.current)
+        Column(
+            Modifier.fillMaxSize().layout { measurable, constraints ->
+                val pad = (statusTopPx * sheet.progress().coerceIn(0f, 1f)).roundToInt()
+                val placeable = measurable.measure(constraints.copy(minHeight = 0, maxHeight = (constraints.maxHeight - pad).coerceAtLeast(0)))
+                layout(constraints.maxWidth, constraints.maxHeight) { placeable.place(0, pad) }
+            },
+        ) {
             // Pegangan: seret ke bawah atau ketuk untuk menutup.
             Box(
                 Modifier.fillMaxWidth().height(32.dp)
@@ -209,18 +224,15 @@ fun DrawerScreen(vm: LauncherViewModel, host: HostActions, sheet: SheetControl) 
     }
 
     menuApp?.let { a ->
-        AlertDialog(
-            onDismissRequest = { menuApp = null },
-            title = { Text(a.label) },
-            text = {
-                Column {
-                    DrawerMenuRow("Tambah ke Home") { vm.addToHome(a.component); vm.emit("${a.label} ditambahkan ke Home"); menuApp = null }
-                    DrawerMenuRow("Sembunyikan dari drawer") { vm.hideApp(a.component, true); menuApp = null }
-                    DrawerMenuRow("Info aplikasi") { vm.appRepo.openAppInfo(a.component); menuApp = null }
-                    DrawerMenuRow("Copot pemasangan") { vm.appRepo.requestUninstall(a.packageName); menuApp = null }
-                }
-            },
-            confirmButton = { TextButton({ menuApp = null }) { Text("Tutup") } },
+        ActionDialog(
+            a.label,
+            listOf(
+                ActionItem("Tambah ke Home", Icons.Default.Home) { vm.addToHome(a.component); vm.emit("${a.label} ditambahkan ke Home"); menuApp = null },
+                ActionItem("Sembunyikan dari drawer", Icons.Default.VisibilityOff) { vm.hideApp(a.component, true); menuApp = null },
+                ActionItem("Info aplikasi", Icons.Default.Info) { vm.appRepo.openAppInfo(a.component); menuApp = null },
+                ActionItem("Copot pemasangan", Icons.Default.Delete, destructive = true) { vm.appRepo.requestUninstall(a.packageName); menuApp = null },
+            ),
+            onDismiss = { menuApp = null },
         )
     }
 }
@@ -228,11 +240,6 @@ fun DrawerScreen(vm: LauncherViewModel, host: HostActions, sheet: SheetControl) 
 @Composable
 private fun Centered(text: String) {
     Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) { Text(text, textAlign = TextAlign.Center) }
-}
-
-@Composable
-private fun DrawerMenuRow(text: String, onClick: () -> Unit) {
-    TextButton(onClick, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(text, Modifier.fillMaxWidth()) }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
