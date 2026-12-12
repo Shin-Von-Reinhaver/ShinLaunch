@@ -4,7 +4,7 @@ Launcher Android independen (Kotlin + Jetpack Compose) dengan identitas visual s
 dock, folder, app drawer, pencarian global, panel produktivitas (swipe kiri→kanan dari Home pertama), dan kustomisasi mendalam.
 ShinLaunch **tidak berafiliasi** dengan Microsoft maupun Nova Launcher; tidak ada logo, nama, ikon, atau aset mereka yang dipakai.
 
-> **Status: v0.2.0. Dibangun dan diuji di GitHub Actions (lihat tab Actions dan "Pengujian"); belum pernah dijalankan di perangkat nyata.**
+> **Status: v0.3.0. Dibangun dan diuji di GitHub Actions (lihat tab Actions dan "Pengujian"); belum pernah dijalankan di perangkat nyata.**
 > APK debug hasil build CI tersedia sebagai artifact `shinlaunch-debug` pada setiap run.
 
 ## Menjalankan
@@ -22,6 +22,16 @@ platform/  AppRepository (LauncherApps), UsageRepository, CalendarRepository, Co
 ui/        Compose: HomeScreen (pager + drag-drop), DrawerScreen, SearchScreen, PanelScreen (kartu), SettingsScreens
 LauncherViewModel  satu state holder; MainActivity  izin, widget, file picker
 ```
+
+## Tampilan dan perilaku (v0.3)
+- **Home** terisi aplikasi umum saat pertama kali, dengan jam dan tanggal di atas, kolom pencarian "kaca", halaman bertitik, dan dock tanpa label.
+- **App drawer**: daftar ber-abjad dengan header huruf menempel dan rel huruf di tepi kanan, tab Semua/Sering dipakai/Baru. Geser ke atas membuka drawer **mengikuti jari**;
+  tutup dengan tarik ke bawah dari paling atas daftar, seret/ketuk pegangan, atau tombol Back.
+- **Panel (feed)**: header jam + sapaan + foto profil, kolom pencarian, kartu dengan ikon berwarna dan menu tiga titik.
+- **Pencarian, pengaturan, dialog aksi** memakai gaya kartu/pil yang konsisten; tema bawaan gelap dengan aksen biru (Fluent-like), tema terang tersedia.
+- Animasi lebih cepat (pegas pager lebih kaku, durasi 160-240 ms) dan mengikuti Reduce Motion.
+- Uji tampilan otomatis: workflow *UI check (emulator)* menjalankan aplikasi di emulator Android, mengambil screenshot, dan mengujinya (buka/tutup drawer, panel, menu, pengaturan);
+  hasilnya di branch `ci-ui`.
 
 ## Fitur
 Sudah ditulis (belum diverifikasi di perangkat): activity HOME+LAUNCHER, beberapa halaman Home, dock, folder bernama,
