@@ -105,6 +105,7 @@ fun ShinTheme(settings: LauncherSettings, content: @Composable () -> Unit) {
         dark = dark,
     )
     MaterialTheme(colorScheme = scheme, typography = ShinTypography) {
-        CompositionLocalProvider(LocalShin provides style, content = content)
+        // Warna teks bawaan mengikuti tema (tanpa ini teks di atas kartu berlatar gelap menjadi hitam).
+        CompositionLocalProvider(LocalShin provides style, LocalContentColor provides scheme.onBackground, content = content)
     }
 }

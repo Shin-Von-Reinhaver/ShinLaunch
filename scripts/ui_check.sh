@@ -57,24 +57,6 @@ log "dialog akses tampil: $(has_text 'Aktifkan fitur tambahan')"
 tap_text "Selesai"; sleep 2
 shot 02_home
 
-# --- seret ke atas pelan dengan motionevent: gambar di tengah gerakan (drawer harus mengikuti jari) ---
-X=$((W/2)); Y0=$((H*85/100))
-adb shell input motionevent DOWN $X $Y0
-for i in 1 2 3 4 5 6 7 8; do adb shell input motionevent MOVE $X $((Y0 - i*H*5/100)); done
-sleep 0.3; shot 02b_mid_drag
-for i in 9 10 11 12; do adb shell input motionevent MOVE $X $((Y0 - i*H*5/100)); done
-adb shell input motionevent UP $X $((Y0 - 12*H*5/100)); sleep 2.5
-log "02c setelah seret pelan | drawer tampil: $(has_text 'Tutup daftar aplikasi')"; shot 02c_after_slow_drag
-
-# --- tarik ke bawah dari paling atas daftar: lembar ikut turun lalu menutup ---
-Y1=$((H*25/100))
-adb shell input motionevent DOWN $X $Y1
-for i in 1 2 3 4 5 6; do adb shell input motionevent MOVE $X $((Y1 + i*H*6/100)); done
-sleep 0.3; shot 02d_pull_mid
-for i in 7 8 9 10; do adb shell input motionevent MOVE $X $((Y1 + i*H*6/100)); done
-adb shell input motionevent UP $X $((Y1 + 10*H*6/100)); sleep 2.5
-log "02e setelah tarik turun | drawer masih tampil: $(has_text 'Tutup daftar aplikasi')"; shot 02e_after_pull_down
-
 # --- swipe ke atas (membuka drawer?) ---
 swipe $((W/2)) $((H*70/100)) $((W/2)) $((H*30/100)) 250; sleep 2
 log "03 setelah swipe atas | drawer tampil: $(has_text 'Tutup daftar aplikasi') | focus: $(focus)"; shot 03_after_swipe_up
@@ -110,8 +92,12 @@ adb shell input swipe $((W/2)) $((H*68/100)) $((W/2)) $((H*68/100)) 900; sleep 1
 log "menu latar tampil: $(has_text 'Pengaturan ShinLaunch')"
 tap_text "Pengaturan ShinLaunch"; sleep 2; shot 15_settings
 tap_text "Grid, ikon"; sleep 2; shot 16_settings_grid
-adb shell input keyevent KEYCODE_BACK; sleep 1; adb shell input keyevent KEYCODE_BACK; sleep 1
-tap_text "Profil"; sleep 2; shot 17_profile
+adb shell input keyevent KEYCODE_BACK; sleep 1.5
+tap_text "Profil dan akun"; sleep 2; shot 17_profile
+adb shell input keyevent KEYCODE_BACK; sleep 1.5
+tap_text "Tema"; sleep 2; shot 18_theme
+adb shell input keyevent KEYCODE_BACK; sleep 1.5
+tap_text "Izin dan akses"; sleep 2; shot 19_permissions
 
 # --- crash / error log ---
 adb logcat -d -t 800 > "$OUT/logcat_full.txt" 2>&1
