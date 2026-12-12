@@ -85,6 +85,7 @@ fun LauncherRoot(vm: LauncherViewModel, host: HostActions) {
             onSettle = { v -> settle(!(progress.value < 0.72f || v > 1200f)) },
             isFullyOpen = { progress.value >= 0.999f },
             close = { settle(false) },
+            progress = { progress.value },
         )
     }
     val drawerVisible by remember { derivedStateOf { progress.value > 0.001f } }
