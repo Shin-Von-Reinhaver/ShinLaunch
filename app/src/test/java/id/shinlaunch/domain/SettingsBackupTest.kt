@@ -28,7 +28,7 @@ class SettingsCodecTest {
         val s = SettingsCodec.fromMap(mapOf("rows" to "999", "cols" to "abc", "themeMode" to "NEON", "cardOpacity" to "-4"))
         assertEquals(8, s.rows)
         assertEquals(LauncherSettings().cols, s.cols)
-        assertEquals(ThemeMode.SYSTEM, s.themeMode)
+        assertEquals(LauncherSettings().themeMode, s.themeMode)
         assertEquals(0.3f, s.cardOpacity)
     }
 
