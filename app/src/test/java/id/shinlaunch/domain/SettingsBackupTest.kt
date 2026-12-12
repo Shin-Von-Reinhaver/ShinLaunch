@@ -39,7 +39,7 @@ class SettingsCodecTest {
     }
 
     @Test fun presetsAndReset() {
-        val p = ThemePresets.all[1]
+        val p = ThemePresets.all.first { it.mode == ThemeMode.DARK && it.name != "Biru Fluent" }
         val s = ThemePresets.apply(LauncherSettings(rows = 7), p)
         assertEquals(ThemeMode.DARK, s.themeMode)
         assertEquals(7, s.rows)

@@ -458,3 +458,15 @@ class WidgetRestoreTest {
         assertEquals(WidgetBackup("p/W", "HOME", 0, 0, 0, 2, 1), b)
     }
 }
+
+class AppSectionsTest {
+    @Test fun lettersAndGrouping() {
+        assertEquals("C", AppSections.letterOf("  camera"))
+        assertEquals("E", AppSections.letterOf("Édit"))
+        assertEquals("#", AppSections.letterOf("1Password"))
+        assertEquals("#", AppSections.letterOf(""))
+        val g = AppSections.group(listOf("Zoom", "1Pass", "apple", "Alpha", "Beta"), { it })
+        assertEquals(listOf("A", "B", "Z", "#"), g.map { it.first })
+        assertEquals(listOf("Alpha", "apple"), g.first().second)
+    }
+}

@@ -1,18 +1,39 @@
 package id.shinlaunch.ui
 
+import android.app.Activity
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Accessibility
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import id.shinlaunch.LauncherViewModel
 import id.shinlaunch.Overlay
 import id.shinlaunch.UiEvent
+import id.shinlaunch.domain.GestureKind
+import id.shinlaunch.domain.GestureSlot
+import kotlinx.coroutines.launch
 import java.text.DateFormat
 import java.util.Date
 
@@ -27,58 +48,119 @@ fun LauncherRoot(vm: LauncherViewModel, host: HostActions) {
     val syncPrompt by vm.syncPrompt.collectAsStateWithLifecycle()
     val style = LocalShin.current
     val snackbar = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
 
     LaunchedEffect(Unit) {
         vm.events.collect { if (it is UiEvent.Message) snackbar.showSnackbar(it.text) }
     }
-    BackHandler(enabled = overlay != Overlay.NONE && screen == null) { vm.closeOverlay() }
 
-    val enterUp: EnterTransition =
+    // ---- Drawer yang mengikuti jari: progress 0 (tertutup) .. 1 (terbuka penuh) ----
+    val progress = remember { Animatable(0f) }
+    var heightPx by remember { mutableFloatStateOf(1f) }
+    val openSpec = tween<Float>(style.ms(240), easing = FastOutSlowInEasing)
+    val closeSpec = tween<Float>(style.ms(190), easing = FastOutLinearInEasing)
+    val dragRange = { heightPx * 0.55f } // geser 55% tinggi layar = terbuka penuh
+
+    fun settle(open: Boolean) {
+        if (open) vm.openDrawer() else vm.closeOverlay()
+        scope.launch { progress.animateTo(if (open) 1f else 0f, if (open) openSpec else closeSpec) }
+    }
+
+    // Perubahan dari luar gestur (tombol, Back, gestur yang dipetakan ke drawer): animasikan ke status baru.
+    LaunchedEffect(overlay) {
+        if (overlay == Overlay.DRAWER) progress.animateTo(1f, openSpec)
+        else if (progress.value > 0f) progress.animateTo(0f, closeSpec)
+    }
+
+    val drawerController = remember(vm) {
+        DrawerController(
+            follows = { vm.settings.value.gestures[GestureSlot.SWIPE_UP]?.kind == GestureKind.OPEN_DRAWER },
+            onDrag = { dist -> scope.launch { progress.snapTo((dist / dragRange()).coerceIn(0f, 1f)) } },
+            onRelease = { v -> settle(progress.value > 0.3f || v < -900f) },
+        )
+    }
+    val sheet = remember(vm) {
+        SheetControl(
+            onPull = { dy -> scope.launch { progress.snapTo((progress.value - dy / dragRange()).coerceIn(0f, 1f)) } },
+            onSettle = { v -> settle(!(progress.value < 0.72f || v > 1200f)) },
+            isFullyOpen = { progress.value >= 0.999f },
+            close = { settle(false) },
+        )
+    }
+    val drawerVisible by remember { derivedStateOf { progress.value > 0.001f } }
+    val drawerMostlyOpen by remember { derivedStateOf { progress.value > 0.9f } }
+
+    BackHandler(enabled = (overlay != Overlay.NONE || drawerVisible) && screen == null) {
+        if (overlay == Overlay.SEARCH) vm.closeOverlay() else settle(false)
+    }
+
+    // Ikon status gelap saat permukaan terang (drawer, pengaturan, pencarian pada tema terang).
+    val view = LocalView.current
+    val lightSurface = !style.dark && (screen != null || drawerMostlyOpen || overlay == Overlay.SEARCH)
+    SideEffect {
+        val w = (view.context as? Activity)?.window ?: return@SideEffect
+        val c = WindowCompat.getInsetsController(w, view)
+        c.isAppearanceLightStatusBars = lightSurface
+        c.isAppearanceLightNavigationBars = lightSurface
+    }
+
+    val enterFade: EnterTransition = if (style.reduceMotion) EnterTransition.None else fadeIn(tween(style.ms(160)))
+    val exitFade: ExitTransition = if (style.reduceMotion) ExitTransition.None else fadeOut(tween(style.ms(120)))
+    val enterSlide: EnterTransition =
         if (style.reduceMotion) EnterTransition.None
-        else slideInVertically(tween(style.ms(300))) { it / 3 } + fadeIn(tween(style.ms(300)))
-    val exitDown: ExitTransition =
+        else slideInHorizontally(tween(style.ms(200), easing = FastOutSlowInEasing)) { it / 6 } + fadeIn(tween(style.ms(160)))
+    val exitSlide: ExitTransition =
         if (style.reduceMotion) ExitTransition.None
-        else slideOutVertically(tween(style.ms(220))) { it / 3 } + fadeOut(tween(style.ms(220)))
-    val enterFade: EnterTransition = if (style.reduceMotion) EnterTransition.None else fadeIn(tween(style.ms(250)))
-    val exitFade: ExitTransition = if (style.reduceMotion) ExitTransition.None else fadeOut(tween(style.ms(200)))
+        else slideOutHorizontally(tween(style.ms(150))) { it / 6 } + fadeOut(tween(style.ms(120)))
 
     CompositionLocalProvider(LocalBadges provides badges) {
-        Box(Modifier.fillMaxSize()) {
-            HomeScreen(vm, host)
-            AnimatedVisibility(overlay == Overlay.DRAWER, enter = enterUp, exit = exitDown) { DrawerScreen(vm, host) }
+        Box(Modifier.fillMaxSize().onSizeChanged { heightPx = it.height.toFloat().coerceAtLeast(1f) }) {
+            HomeScreen(vm, host, drawerController)
+
+            if (drawerVisible) {
+                Box(Modifier.fillMaxSize().graphicsLayer { alpha = progress.value * 0.55f }.background(Color.Black))
+                Box(Modifier.fillMaxSize().graphicsLayer { translationY = (1f - progress.value) * heightPx }) {
+                    DrawerScreen(vm, host, sheet)
+                }
+            }
             AnimatedVisibility(overlay == Overlay.SEARCH, enter = enterFade, exit = exitFade) { SearchScreen(vm, host) }
-            AnimatedVisibility(screen != null, enter = enterFade, exit = exitFade) { SettingsHost(vm, host) }
+            AnimatedVisibility(screen != null, enter = enterSlide, exit = exitSlide) { SettingsHost(vm, host) }
             SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.systemBars).padding(bottom = 8.dp))
         }
     }
 
     if (showPrompt) {
-        AlertDialog(
-            onDismissRequest = { vm.dismissAccessPrompt() },
-            title = { Text("Aktifkan fitur tambahan?") },
-            text = {
-                Column {
-                    Text("ShinLaunch tetap berfungsi tanpa ini. Akses diaktifkan lewat layar pengaturan Android dan bisa dicabut kapan saja. Anda juga bisa mengaturnya nanti di Pengaturan > Izin dan akses.")
-                    Spacer(Modifier.height(12.dp))
+        Dialog(onDismissRequest = { vm.dismissAccessPrompt() }) {
+            Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surface) {
+                Column(Modifier.padding(20.dp)) {
+                    Text("Aktifkan fitur tambahan", style = MaterialTheme.typography.headlineSmall)
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        "Opsional. ShinLaunch tetap berfungsi penuh tanpa ini, dan akses bisa dicabut kapan saja.",
+                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(14.dp))
                     if (!access.notifications) {
-                        Text("Badge notifikasi", style = MaterialTheme.typography.titleSmall)
-                        Text("Akses Notifikasi dipakai hanya untuk menghitung jumlah notifikasi per aplikasi. Judul dan isi tidak dibaca.", style = MaterialTheme.typography.bodySmall)
-                        TextButton({ vm.openNotificationAccessSettings() }) { Text("Aktifkan Akses Notifikasi") }
+                        AccessCard(Icons.Default.Notifications, "Badge notifikasi", "Hanya menghitung notifikasi per aplikasi; isinya tidak dibaca.", "Aktifkan") { vm.openNotificationAccessSettings() }
+                        Spacer(Modifier.height(10.dp))
                     }
                     if (!access.accessibility) {
-                        Text("Panel notifikasi dan kunci layar lewat gestur", style = MaterialTheme.typography.titleSmall)
-                        Text("Layanan Aksesibilitas minimal: hanya menjalankan tindakan global saat Anda melakukan gestur; tidak membaca isi layar.", style = MaterialTheme.typography.bodySmall)
-                        TextButton({ vm.openAccessibilitySettings() }) { Text("Aktifkan Aksesibilitas") }
+                        AccessCard(Icons.Default.Accessibility, "Gestur sistem", "Buka panel notifikasi dan kunci layar lewat gestur. Tidak membaca layar.", "Aktifkan") { vm.openAccessibilitySettings() }
+                        Spacer(Modifier.height(10.dp))
                     }
                     if (!access.notifications || !access.accessibility) {
-                        Text("Tombol di pengaturan sistem abu-abu? Buka Info aplikasi ShinLaunch > ⋮ > Izinkan setelan terbatas (Android 13+).", style = MaterialTheme.typography.bodySmall)
+                        Text(
+                            "Tombol abu-abu? Buka Info aplikasi > ⋮ > Izinkan setelan terbatas (Android 13+).",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                         TextButton({ vm.openOwnAppInfo() }) { Text("Buka info aplikasi") }
+                    } else Text("Semua akses sudah aktif.")
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                        TextButton({ vm.dismissAccessPrompt() }) { Text("Selesai") }
                     }
-                    if (access.notifications && access.accessibility) Text("Semua akses sudah aktif.")
                 }
-            },
-            confirmButton = { TextButton({ vm.dismissAccessPrompt() }) { Text("Selesai") } },
-        )
+            }
+        }
     }
 
     pending?.let { b ->
@@ -111,5 +193,22 @@ fun LauncherRoot(vm: LauncherViewModel, host: HostActions) {
                 }
             },
         )
+    }
+}
+
+@Composable
+private fun AccessCard(icon: ImageVector, title: String, desc: String, action: String, onAction: () -> Unit) {
+    Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
+        Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
+                Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.titleSmall)
+                Text(desc, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            TextButton(onAction) { Text(action) }
+        }
     }
 }

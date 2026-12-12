@@ -2,7 +2,11 @@ package id.shinlaunch.ui
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -39,35 +43,89 @@ fun AppIcon(component: String, size: Dp, modifier: Modifier = Modifier) {
 
 enum class SwipeDir { UP, DOWN, LEFT }
 
+/** Jembatan gestur geser-atas di Home ke animasi drawer yang mengikuti jari (diisi LauncherRoot). */
+class DrawerController(
+    /** True bila gestur "geser ke atas" dipetakan ke App drawer. */
+    val follows: () -> Boolean,
+    /** Jarak geser ke atas (px) sejak sentuhan dimulai. */
+    val onDrag: (Float) -> Unit,
+    /** Dipanggil saat jari lepas; velocityY dalam px/detik (negatif = ke atas). */
+    val onRelease: (Float) -> Unit,
+)
+
 /**
- * Mengamati gestur geser tanpa mengonsumsi event, sehingga HorizontalPager dan drag ikon tetap bekerja.
- * Gestur diabaikan bila [isBlocked] bernilai true selama sentuhan (mis. sedang drag ikon).
+ * Mengamati gestur geser di Home TANPA mengonsumsi event (HorizontalPager dan drag ikon tetap bekerja).
+ * - Geser ke atas yang dipetakan ke drawer: drawer mengikuti jari secara langsung ([DrawerController]).
+ * - Geser lain (atas/bawah/kiri) dikenali saat jari dilepas dan dikirim lewat [onSwipe].
+ * Gestur diabaikan bila [isBlocked] true selama sentuhan (mis. sedang drag ikon).
  */
-fun Modifier.observeSwipes(thresholdPx: Float, isBlocked: () -> Boolean, onSwipe: (SwipeDir) -> Unit): Modifier =
-    pointerInput(thresholdPx) {
-        awaitEachGesture {
-            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-            var last = down.position
-            var blocked = false
-            var multiTouch = false
-            while (true) {
-                val ev = awaitPointerEvent(PointerEventPass.Initial)
-                if (isBlocked()) blocked = true
-                if (ev.changes.size > 1) multiTouch = true
-                val c = ev.changes.firstOrNull { it.id == down.id } ?: break
-                last = c.position
-                if (c.changedToUpIgnoreConsumed()) break
-            }
-            if (blocked || multiTouch) return@awaitEachGesture
+fun Modifier.observeHomeSwipes(
+    thresholdPx: Float,
+    slopPx: Float,
+    drawer: DrawerController,
+    isBlocked: () -> Boolean,
+    onSwipe: (SwipeDir) -> Unit,
+): Modifier = pointerInput(thresholdPx, slopPx) {
+    awaitEachGesture {
+        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+        val tracker = VelocityTracker()
+        tracker.addPosition(down.uptimeMillis, down.position)
+        var last = down.position
+        var blocked = false
+        var multiTouch = false
+        var draggingDrawer = false
+        while (true) {
+            val ev = awaitPointerEvent(PointerEventPass.Initial)
+            if (isBlocked()) blocked = true
+            if (ev.changes.size > 1) multiTouch = true
+            val c = ev.changes.firstOrNull { it.id == down.id } ?: break
+            tracker.addPosition(c.uptimeMillis, c.position)
+            last = c.position
             val dx = last.x - down.position.x
             val dy = last.y - down.position.y
-            when {
-                dy < -thresholdPx && abs(dy) > abs(dx) * 1.5f -> onSwipe(SwipeDir.UP)
-                dy > thresholdPx && abs(dy) > abs(dx) * 1.5f -> onSwipe(SwipeDir.DOWN)
-                dx < -thresholdPx && abs(dx) > abs(dy) * 1.5f -> onSwipe(SwipeDir.LEFT)
+            if (!draggingDrawer && !blocked && !multiTouch && drawer.follows() && -dy > slopPx && -dy > abs(dx) * 1.5f) {
+                draggingDrawer = true
             }
+            if (draggingDrawer) drawer.onDrag(-dy)
+            if (c.changedToUpIgnoreConsumed()) break
+        }
+        if (draggingDrawer) {
+            drawer.onRelease(if (blocked || multiTouch) 0f else tracker.calculateVelocity().y)
+            return@awaitEachGesture
+        }
+        if (blocked || multiTouch) return@awaitEachGesture
+        val dx = last.x - down.position.x
+        val dy = last.y - down.position.y
+        when {
+            dy < -thresholdPx && abs(dy) > abs(dx) * 1.5f -> onSwipe(SwipeDir.UP)
+            dy > thresholdPx && abs(dy) > abs(dx) * 1.5f -> onSwipe(SwipeDir.DOWN)
+            dx < -thresholdPx && abs(dx) > abs(dy) * 1.5f -> onSwipe(SwipeDir.LEFT)
         }
     }
+}
+
+/** Kolom pencarian "kaca" di Home dan panel; ketuk membuka pencarian global. */
+@Composable
+fun SearchPill(hint: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val style = LocalShin.current
+    androidx.compose.foundation.layout.Row(
+        modifier.height(48.dp).clip(androidx.compose.foundation.shape.CircleShape)
+            .background(style.glass(0.80f))
+            .clickable(onClickLabel = "Buka pencarian", onClick = onClick)
+            .padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        androidx.compose.material3.Icon(
+            androidx.compose.material.icons.Icons.Default.Search, contentDescription = null,
+            tint = androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
+        )
+        androidx.compose.foundation.layout.Spacer(Modifier.width(12.dp))
+        androidx.compose.material3.Text(
+            hint, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
+            style = androidx.compose.material3.MaterialTheme.typography.bodyLarge, maxLines = 1,
+        )
+    }
+}
 
 /** Penanda badge notifikasi: titik atau angka (maks "99+"). Tidak tampil bila hitungan 0 atau mode OFF. */
 @Composable
