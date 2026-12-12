@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CalendarMonth
@@ -96,6 +97,11 @@ fun PanelScreen(vm: LauncherViewModel, host: HostActions) {
                 }
             }
         }
+        // Bayangan di belakang status bar agar jam/ikon status tetap terbaca saat kartu bergulir di bawahnya.
+        Box(
+            Modifier.fillMaxWidth().height(bars.calculateTopPadding() + 8.dp).align(Alignment.TopStart)
+                .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.55f), Color.Transparent))),
+        )
     }
 }
 
@@ -259,7 +265,15 @@ private fun TasksCard(vm: LauncherViewModel) {
     val shown = if (expanded) sorted else sorted.take(6)
     CardFrame("Tugas", CardId.TASKS, vm) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(input, { input = it }, singleLine = true, placeholder = { Text("Tambah tugas") }, modifier = Modifier.weight(1f))
+            TextField(
+                input, { input = it }, singleLine = true, placeholder = { Text("Tambah tugas") },
+                shape = RoundedCornerShape(24.dp),
+                colors = TextFieldDefaults.colors(
+                    focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent, disabledIndicatorColor = Color.Transparent,
+                    focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant, unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                ),
+                modifier = Modifier.weight(1f),
+            )
             IconButton({ vm.addTask(input); input = "" }, enabled = input.isNotBlank()) { Icon(Icons.Default.Add, "Tambah tugas") }
         }
         if (tasks.isEmpty()) Text("Belum ada tugas. Tugas disimpan di perangkat ini.", Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodySmall)

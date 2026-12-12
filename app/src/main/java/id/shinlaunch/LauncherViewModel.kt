@@ -584,7 +584,11 @@ class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
             }
             val today = usageRepo.today()
             _screenTime.value = if (today == null) CardState.Failed("Tidak dapat membaca data penggunaan")
-            else CardState.Ready(ScreenTime(today.sumOf { it.foregroundMillis }, today.take(5)))
+            else {
+                val known = _apps.value.map { it.packageName }.toSet() // hanya aplikasi yang punya ikon di drawer, tanpa ShinLaunch
+                val list = today.filter { it.packageName in known }
+                CardState.Ready(ScreenTime(list.sumOf { it.foregroundMillis }, list.take(5)))
+            }
             val week = usageRepo.lastDays(7)
             if (week == null) {
                 _frequent.value = CardState.Failed("Tidak dapat membaca data penggunaan")
