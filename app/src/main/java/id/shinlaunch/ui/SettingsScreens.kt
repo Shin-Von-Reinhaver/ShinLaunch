@@ -24,6 +24,11 @@ import androidx.compose.material.icons.filled.Gesture
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -62,14 +67,18 @@ fun SettingsHost(vm: LauncherViewModel, host: HostActions) {
         SettingsScreen.BACKUP -> "Backup dan reset"
         SettingsScreen.ABOUT -> "Tentang dan batasan"
     }
+    SettingsTheme(vm) {
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
-                title = { Text(title, style = MaterialTheme.typography.titleLarge) },
+                title = { Text(title, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary) },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
                 navigationIcon = {
-                    IconButton({ if (s == SettingsScreen.ROOT) vm.closeSettings() else vm.openSettings(SettingsScreen.ROOT) }) {
+                    IconButton(
+                        { if (s == SettingsScreen.ROOT) vm.closeSettings() else vm.openSettings(SettingsScreen.ROOT) },
+                        Modifier.padding(start = 8.dp).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f), CircleShape),
+                    ) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, "Kembali")
                     }
                 },
@@ -92,45 +101,77 @@ fun SettingsHost(vm: LauncherViewModel, host: HostActions) {
             }
         }
     }
+    }
+}
+
+/** Tema layar pengaturan: pada mode gelap tanpa warna dinamis memakai latar abu gelap dan kartu hitam (gaya REX). */
+@Composable
+private fun SettingsTheme(vm: LauncherViewModel, content: @Composable () -> Unit) {
+    val st by vm.settings.collectAsStateWithLifecycle()
+    val base = MaterialTheme.colorScheme
+    val scheme = if (!st.dynamicColor && base.background.luminance() < 0.2f)
+        base.copy(background = Color(0xFF121212), surface = Color.Black, surfaceVariant = Color(0xFF1E1E1E))
+    else base
+    MaterialTheme(colorScheme = scheme, typography = MaterialTheme.typography, shapes = MaterialTheme.shapes, content = content)
 }
 
 // ---------- Komponen ----------
 
+/** Kartu bulat untuk satu baris pengaturan, dengan jarak kecil antarbaris. */
 @Composable
-private fun NavRow(title: String, subtitle: String, icon: ImageVector? = null, onClick: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 64.dp).clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (icon != null) {
-            Box(Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
-                Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+private fun RowCard(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surface,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp).then(modifier),   // klik/riak hanya di dalam kartu
+        content = content,
+    )
+}
+
+@Composable
+private fun NavRow(title: String, subtitle: String, icon: ImageVector? = null, tint: Color? = null, onClick: () -> Unit) {
+    val chip = tint ?: MaterialTheme.colorScheme.primary
+    RowCard(Modifier.clip(RoundedCornerShape(18.dp)).clickable(onClick = onClick)) {
+        Row(
+            Modifier.heightIn(min = 64.dp).padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (icon != null) {
+                Box(Modifier.size(44.dp).clip(CircleShape).background(chip.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) {
+                    Icon(icon, contentDescription = null, tint = chip)
+                }
+                Spacer(Modifier.width(16.dp))
             }
-            Spacer(Modifier.width(16.dp))
-        }
-        Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleMedium)
-            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.titleMedium)
+                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (icon != null) Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
 
 @Composable
 private fun Header(text: String) {
-    Text(text, Modifier.padding(start = 16.dp, top = 20.dp, bottom = 4.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+    Text(text, Modifier.padding(start = 28.dp, top = 20.dp, bottom = 6.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
 }
 
 @Composable
 private fun SwitchRow(title: String, checked: Boolean, subtitle: String? = null, onChange: (Boolean) -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable { onChange(!checked) }.padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge)
-            if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    RowCard(Modifier.clip(RoundedCornerShape(18.dp)).clickable { onChange(!checked) }) {
+        Row(
+            Modifier.heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                Text(title, style = MaterialTheme.typography.bodyLarge)
+                if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Switch(
+                checked, null,
+                thumbContent = { Icon(if (checked) Icons.Default.Check else Icons.Default.Close, contentDescription = null, modifier = Modifier.size(SwitchDefaults.IconSize)) },
+            )
         }
-        Switch(checked, null)
     }
 }
 
@@ -138,21 +179,31 @@ private fun SwitchRow(title: String, checked: Boolean, subtitle: String? = null,
 @Composable
 private fun SliderRow(title: String, value: Float, range: ClosedFloatingPointRange<Float>, unit: String = "", decimals: Int = 0, onCommit: (Float) -> Unit) {
     var v by remember(value) { mutableFloatStateOf(value) }
-    Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
-        Row {
-            Text(title, Modifier.weight(1f))
-            Text(if (decimals == 0) "${v.roundToInt()}$unit" else "%.${decimals}f$unit".format(v))
+    RowCard {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
+            Row {
+                Text(title, Modifier.weight(1f))
+                Text(if (decimals == 0) "${v.roundToInt()}$unit" else "%.${decimals}f$unit".format(v), color = MaterialTheme.colorScheme.primary)
+            }
+            Slider(v, { v = it }, valueRange = range, onValueChangeFinished = { onCommit(v) }, modifier = Modifier.semantics { contentDescription = title })
         }
-        Slider(v, { v = it }, valueRange = range, onValueChangeFinished = { onCommit(v) }, modifier = Modifier.semantics { contentDescription = title })
     }
 }
 
 @Composable
 private fun <T> ChoiceRow(title: String, options: List<Pair<String, T>>, selected: T, onSelect: (T) -> Unit) {
-    Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
-        Text(title)
-        Row(Modifier.horizontalScrollSafe(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            options.forEach { (label, value) -> FilterChip(selected == value, { onSelect(value) }, { Text(label) }) }
+    RowCard {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+            Text(title)
+            Row(Modifier.horizontalScrollSafe().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                options.forEach { (label, value) ->
+                    FilterChip(
+                        selected == value, { onSelect(value) }, { Text(label) },
+                        shape = RoundedCornerShape(50),
+                        leadingIcon = if (selected == value) { { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize)) } } else null,
+                    )
+                }
+            }
         }
     }
 }
@@ -163,20 +214,23 @@ private fun Modifier.horizontalScrollSafe(): Modifier = this.then(Modifier.horiz
 private val AccentChoices = listOf(
     "Biru" to 0xFF3D5AFE, "Hijau" to 0xFF2E7D32, "Oranye" to 0xFFEF6C00, "Ungu" to 0xFF7C4DFF,
     "Merah" to 0xFFD32F2F, "Teal" to 0xFF00897B, "Pink" to 0xFFC2185B, "Hitam" to 0xFF212121,
+    "Nila" to 0xFF5C6BC0, "Cyan" to 0xFF00ACC1, "Kuning" to 0xFFF9A825, "Lime" to 0xFF7CB342,
 )
 
 @Composable
 private fun ColorRow(title: String, selected: Long, onSelect: (Long) -> Unit) {
-    Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-        Text(title)
-        Row(Modifier.horizontalScrollSafe().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            AccentChoices.forEach { (name, c) ->
-                Box(
-                    Modifier.size(44.dp).clip(CircleShape).background(Color(c))
-                        .border(if (selected == c) 3.dp else 0.dp, MaterialTheme.colorScheme.onSurface, CircleShape)
-                        .clickable { onSelect(c) }
-                        .semantics { contentDescription = if (selected == c) "$name, dipilih" else name },
-                )
+    RowCard {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+            Text(title)
+            Row(Modifier.horizontalScrollSafe().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                AccentChoices.forEach { (name, c) ->
+                    Box(
+                        Modifier.size(44.dp).clip(CircleShape).background(Color(c))
+                            .border(if (selected == c) 3.dp else 0.dp, MaterialTheme.colorScheme.onSurface, CircleShape)
+                            .clickable { onSelect(c) }
+                            .semantics { contentDescription = if (selected == c) "$name, dipilih" else name },
+                    )
+                }
             }
         }
     }
@@ -184,26 +238,45 @@ private fun ColorRow(title: String, selected: Long, onSelect: (Long) -> Unit) {
 
 // ---------- Layar ----------
 
+private class RootItem(val title: String, val subtitle: String, val icon: ImageVector, val screen: SettingsScreen, val tint: Color, val keywords: String)
+
 @Composable
 private fun RootSettings(vm: LauncherViewModel) {
     val items = listOf(
-        Triple("Profil dan akun", "Foto, nama, login Google, sinkronisasi", Icons.Default.AccountCircle) to SettingsScreen.PROFILE,
-        Triple("Grid, ikon, dan folder", "Baris/kolom, dock, ukuran, jarak, bentuk ikon", Icons.Default.GridView) to SettingsScreen.GRID,
-        Triple("Tema", "Terang/gelap, warna aksen, transparansi, preset", Icons.Default.Palette) to SettingsScreen.THEME,
-        Triple("Gestur", "Geser atas/bawah/kiri, ketuk dua kali", Icons.Default.Gesture) to SettingsScreen.GESTURES,
-        Triple("App drawer", "Pengurutan, kolom, aplikasi tersembunyi", Icons.Default.Apps) to SettingsScreen.DRAWER,
-        Triple("Panel", "Urutan dan visibilitas kartu, agenda", Icons.Default.Dashboard) to SettingsScreen.PANEL,
-        Triple("Animasi", "Kecepatan dan Reduce Motion", Icons.Default.Speed) to SettingsScreen.ANIMATION,
-        Triple("Izin dan akses", "Badge, panel notifikasi, kalender, kontak", Icons.Default.Security) to SettingsScreen.PERMISSIONS,
-        Triple("Backup dan reset", "Ekspor/impor file, kembalikan ke bawaan", Icons.Default.Backup) to SettingsScreen.BACKUP,
-        Triple("Tentang dan batasan", "Fitur yang dibatasi Android", Icons.Default.Info) to SettingsScreen.ABOUT,
+        RootItem("Profil dan akun", "Foto, nama, login Google, sinkronisasi", Icons.Default.AccountCircle, SettingsScreen.PROFILE, Color(0xFFC59BFF), "akun google foto nama sinkron drive"),
+        RootItem("Grid, ikon, dan folder", "Baris/kolom, dock, ukuran, jarak, bentuk ikon", Icons.Default.GridView, SettingsScreen.GRID, Color(0xFF5ED0C7), "grid baris kolom dock ikon folder ukuran"),
+        RootItem("Tema", "Terang/gelap, warna aksen, transparansi, preset", Icons.Default.Palette, SettingsScreen.THEME, Color(0xFFFFA8C5), "tema warna gelap terang aksen preset sudut kartu"),
+        RootItem("Gestur", "Geser atas/bawah/kiri, ketuk dua kali", Icons.Default.Gesture, SettingsScreen.GESTURES, Color(0xFF8FD16B), "gestur geser ketuk dua kali kunci layar"),
+        RootItem("App drawer", "Pengurutan, kolom, aplikasi tersembunyi", Icons.Default.Apps, SettingsScreen.DRAWER, Color(0xFFF2C35B), "drawer aplikasi urut kolom sembunyi"),
+        RootItem("Panel", "Urutan dan visibilitas kartu, agenda", Icons.Default.Dashboard, SettingsScreen.PANEL, Color(0xFF7DA7FF), "panel kartu agenda feed tugas cuaca"),
+        RootItem("Animasi", "Kecepatan dan Reduce Motion", Icons.Default.Speed, SettingsScreen.ANIMATION, Color(0xFFFFB86B), "animasi kecepatan gerak reduce motion"),
+        RootItem("Izin dan akses", "Badge, panel notifikasi, kalender, kontak", Icons.Default.Security, SettingsScreen.PERMISSIONS, Color(0xFFFF8A8A), "izin akses notifikasi badge kalender kontak aksesibilitas"),
+        RootItem("Backup dan reset", "Ekspor/impor file, kembalikan ke bawaan", Icons.Default.Backup, SettingsScreen.BACKUP, Color(0xFF6BC7F2), "backup cadangan ekspor impor reset"),
+        RootItem("Tentang dan batasan", "Fitur yang dibatasi Android", Icons.Default.Info, SettingsScreen.ABOUT, Color(0xFFB4B9C0), "tentang versi batasan"),
     )
-    Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        items.forEach { (t, screen) ->
-            Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
-                NavRow(t.first, t.second, t.third) { vm.openSettings(screen) }
-            }
-        }
+    var query by remember { mutableStateOf("") }
+    val words = query.trim().lowercase().split(' ').filter { w -> w.isNotEmpty() }
+    val shown = items.filter { item ->
+        val hay = "${item.title} ${item.subtitle} ${item.keywords}".lowercase()
+        words.all { w -> hay.contains(w) }
+    }
+    val fieldBg = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
+    TextField(
+        value = query,
+        onValueChange = { query = it },
+        placeholder = { Text("Cari pengaturan\u2026") },
+        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+        singleLine = true,
+        shape = RoundedCornerShape(28.dp),
+        colors = TextFieldDefaults.colors(
+            focusedContainerColor = fieldBg, unfocusedContainerColor = fieldBg,
+            focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,
+        ),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).semantics { contentDescription = "Cari pengaturan" },
+    )
+    shown.forEach { item -> NavRow(item.title, item.subtitle, item.icon, item.tint) { vm.openSettings(item.screen) } }
+    if (shown.isEmpty()) {
+        Text("Tidak ada pengaturan yang cocok.", Modifier.padding(24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
