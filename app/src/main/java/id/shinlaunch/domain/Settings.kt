@@ -175,6 +175,13 @@ object ThemePresets {
         ThemePreset("Senja", ThemeMode.LIGHT, 0xFFEF6C00, 0.95f, 28),
         ThemePreset("Ungu Kaca", ThemeMode.DARK, 0xFF7C4DFF, 0.60f, 24),
         ThemePreset("Tegas", ThemeMode.LIGHT, 0xFF212121, 1.0f, 4),
+        ThemePreset("Nord", ThemeMode.DARK, 0xFF88C0D0, 0.92f, 16),
+        ThemePreset("Dracula", ThemeMode.DARK, 0xFFBD93F9, 0.94f, 18),
+        ThemePreset("AMOLED Hitam", ThemeMode.DARK, 0xFF8AB4F8, 1.0f, 20),
+        ThemePreset("Samudra", ThemeMode.DARK, 0xFF26C6DA, 0.90f, 16),
+        ThemePreset("Sakura", ThemeMode.LIGHT, 0xFFD81B60, 0.95f, 28),
+        ThemePreset("Matcha", ThemeMode.LIGHT, 0xFF558B2F, 0.95f, 20),
+        ThemePreset("Lavender", ThemeMode.LIGHT, 0xFF6A48C9, 0.95f, 24),
     )
 
     fun apply(s: LauncherSettings, p: ThemePreset) = s.copy(

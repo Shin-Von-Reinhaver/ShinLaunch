@@ -76,3 +76,18 @@ jobs:
 
       - name: Gagal bila build gagal
         run: test "$(cat exit.code)" = "0"
+
+      - name: Terbitkan APK ke Releases
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VER=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
+          APK=$(ls app/build/outputs/apk/debug/*.apk | head -1)
+          cp "$APK" "ShinLaunch-${VER}-debug.apk"
+          gh release delete debug-latest --cleanup-tag --yes || true
+          gh release create debug-latest "ShinLaunch-${VER}-debug.apk" \
+            --prerelease --target "${GITHUB_SHA}" \
+            --title "ShinLaunch ${VER} (build debug terbaru)" \
+            --notes "APK debug otomatis dari commit ${GITHUB_SHA::7}. Ditandatangani dengan kunci debug, untuk uji coba. Izinkan 'instal dari sumber tidak dikenal' bila diminta."

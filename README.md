@@ -23,6 +23,9 @@ ui/        Compose: HomeScreen (pager + drag-drop), DrawerScreen, SearchScreen, 
 LauncherViewModel  satu state holder; MainActivity  izin, widget, file picker
 ```
 
+## Versi 0.4.0: pengaturan bergaya REX
+Layar pengaturan memakai kartu bulat per baris (latar abu gelap dan kartu hitam pada mode gelap tanpa warna dinamis), switch Material 3 bercentang, tombol kembali bulat, judul beraksen, chip ikon berwarna per kategori, dan kolom pencarian di halaman utama. Ditambah 7 preset tema (Nord, Dracula, AMOLED Hitam, Samudra, Sakura, Matcha, Lavender) dan 4 warna aksen. APK debug terbaru terbit otomatis di halaman Releases (`debug-latest`) setiap push ke `main`. Belum diverifikasi di perangkat; hanya build dan tes lewat CI.
+
 ## Tampilan dan perilaku (v0.3)
 - **Home** terisi aplikasi umum saat pertama kali, dengan jam dan tanggal di atas, kolom pencarian "kaca", halaman bertitik, dan dock tanpa label.
 - **App drawer**: daftar ber-abjad dengan header huruf menempel dan rel huruf di tepi kanan, tab Semua/Sering dipakai/Baru. Geser ke atas membuka drawer **mengikuti jari**;
