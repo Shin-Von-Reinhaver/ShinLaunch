@@ -14,6 +14,9 @@ import androidx.core.graphics.drawable.toBitmap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
+/** Pintasan aplikasi (App Shortcut) yang ditampilkan di menu tekan-lama. */
+data class AppShortcut(val id: String, val packageName: String, val label: String)
+
 data class AppInfo(
     val component: String,   // ComponentName.flattenToString()
     val packageName: String,
@@ -64,6 +67,28 @@ class AppRepository(private val context: Context) {
     fun openAppInfo(component: String) {
         val cn = ComponentName.unflattenFromString(component) ?: return
         runCatching { launcherApps.startAppDetailsActivity(cn, user, null, null) }
+    }
+
+    /** Pintasan statis/dinamis/pin milik aplikasi. Kosong bila ShinLaunch belum menjadi launcher bawaan (izin host) atau gagal. */
+    fun shortcutsFor(packageName: String): List<AppShortcut> {
+        if (!launcherApps.hasShortcutHostPermission()) return emptyList()
+        return runCatching {
+            val q = LauncherApps.ShortcutQuery().setPackage(packageName).setQueryFlags(
+                LauncherApps.ShortcutQuery.FLAG_MATCH_DYNAMIC or LauncherApps.ShortcutQuery.FLAG_MATCH_MANIFEST or LauncherApps.ShortcutQuery.FLAG_MATCH_PINNED,
+            )
+            launcherApps.getShortcuts(q, user).orEmpty()
+                .filter { it.isEnabled }
+                .sortedBy { it.rank }
+                .mapNotNull { sc ->
+                    val label = (sc.shortLabel ?: sc.longLabel)?.toString().orEmpty()
+                    if (label.isBlank()) null else AppShortcut(sc.id, sc.`package`, label)
+                }
+                .take(4)
+        }.getOrDefault(emptyList())
+    }
+
+    fun startShortcut(s: AppShortcut) {
+        runCatching { launcherApps.startShortcut(s.packageName, s.id, null, null, user) }
     }
 
     fun requestUninstall(packageName: String) {

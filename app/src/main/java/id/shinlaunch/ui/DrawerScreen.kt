@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
@@ -224,9 +225,12 @@ fun DrawerScreen(vm: LauncherViewModel, host: HostActions, sheet: SheetControl) 
     }
 
     menuApp?.let { a ->
+        val shortcuts = androidx.compose.runtime.produceState(emptyList<id.shinlaunch.platform.AppShortcut>(), a.packageName) {
+            value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { vm.appRepo.shortcutsFor(a.packageName) }
+        }.value
         ActionDialog(
             a.label,
-            listOf(
+            shortcuts.map { sc -> ActionItem(sc.label, Icons.Default.PlayArrow) { vm.appRepo.startShortcut(sc); menuApp = null } } + listOf(
                 ActionItem("Tambah ke Home", Icons.Default.Home) { vm.addToHome(a.component); vm.emit("${a.label} ditambahkan ke Home"); menuApp = null },
                 ActionItem("Sembunyikan dari drawer", Icons.Default.VisibilityOff) { vm.hideApp(a.component, true); menuApp = null },
                 ActionItem("Info aplikasi", Icons.Default.Info) { vm.appRepo.openAppInfo(a.component); menuApp = null },

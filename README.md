@@ -23,6 +23,11 @@ ui/        Compose: HomeScreen (pager + drag-drop), DrawerScreen, SearchScreen, 
 LauncherViewModel  satu state holder; MainActivity  izin, widget, file picker
 ```
 
+## Versi 0.6.0: perbaikan bug dan fitur baru
+- **Perbaikan bug**: menekan lama latar Home kini batal bila jari bergeser melewati touch slop. Sebelumnya `detectTapGestures` tidak memeriksa slop, sehingga swipe pelan ke atas ikut memunculkan menu latar ("Pengaturan ShinLaunch, Tambah widget...") di atas drawer (terlihat di screenshot emulator).
+- **Pintasan aplikasi (App Shortcuts)** di menu tekan-lama aplikasi (drawer dan Home), maksimal 4 per aplikasi. Hanya tampil bila ShinLaunch menjadi launcher bawaan (syarat Android).
+- **Kartu Perangkat** di panel: baterai (persen, mengisi daya, suhu), penyimpanan, dan RAM. **Kartu Kalkulator**: kalkulator dan konversi satuan langsung di panel. Keduanya bisa disembunyikan atau dipindah seperti kartu lain; pengguna lama mendapat keduanya di urutan paling bawah.
+
 ## Versi 0.5.0: fitur baru
 - **Jawaban cepat di pencarian**: kalkulator (`12*3+4`, `20% * 150`, `2^10`, `sqrt(16)`, kurung, `pi`) dan konversi satuan (`5 km to mi`, `100 c ke f`, `1 gb to mb`, panjang/massa/volume/kecepatan/data/waktu/suhu). Dihitung di perangkat; ketuk hasil untuk menyalin. Nomor telepon berawalan 0 tidak dianggap hitungan. Bisa dimatikan di Pengaturan > Pencarian.
 - **Mesin pencari web** dapat dipilih: bawaan sistem, Google, DuckDuckGo, Bing, Brave, Ecosia (kueri hanya dikirim saat baris "Cari di web" diketuk).
