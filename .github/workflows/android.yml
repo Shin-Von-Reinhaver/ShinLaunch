@@ -86,7 +86,7 @@ jobs:
           set +e
           flat() { tr '\n' ' ' | cut -c1-400; }
           VER=$(sed -n 's/.*versionName = "\([^"]*\)".*/\1/p' app/build.gradle.kts | head -1)
-          VER=${VER:-0.4.0}
+          VER=${VER:-0.5.0}
           APK=$(ls app/build/outputs/apk/debug/*.apk 2>&1 | head -1)
           echo "::notice title=apk::ver=$VER apk=$APK"
           cp "$APK" "ShinLaunch-${VER}-debug.apk" || { echo "::error title=cp::gagal menyalin APK"; exit 1; }

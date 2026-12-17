@@ -5,8 +5,20 @@ enum class IconShape { CIRCLE, SQUIRCLE, ROUNDED, SQUARE }
 enum class DrawerSort { NAME, USAGE }
 enum class GestureSlot { SWIPE_UP, SWIPE_DOWN, SWIPE_LEFT, DOUBLE_TAP }
 
+/** Mesin pencari web untuk baris "Cari di web". SYSTEM memakai pencarian bawaan perangkat (ACTION_WEB_SEARCH). */
+enum class SearchEngine(val label: String, private val template: String?) {
+    SYSTEM("Bawaan sistem", null),
+    GOOGLE("Google", "https://www.google.com/search?q=%s"),
+    DUCKDUCKGO("DuckDuckGo", "https://duckduckgo.com/?q=%s"),
+    BING("Bing", "https://www.bing.com/search?q=%s"),
+    BRAVE("Brave Search", "https://search.brave.com/search?q=%s"),
+    ECOSIA("Ecosia", "https://www.ecosia.org/search?q=%s");
+
+    fun urlFor(query: String): String? = template?.replace("%s", java.net.URLEncoder.encode(query.trim(), "UTF-8"))
+}
+
 /** Aksi gestur. OPEN_APP membawa argumen kunci komponen, disimpan sebagai "OPEN_APP:pkg/cls". */
-enum class GestureKind { NONE, OPEN_SEARCH, OPEN_DRAWER, OPEN_SETTINGS, OPEN_PANEL, LOCK_SCREEN, OPEN_APP, OPEN_NOTIFICATIONS, OPEN_QUICK_SETTINGS }
+enum class GestureKind { NONE, OPEN_SEARCH, OPEN_DRAWER, OPEN_SETTINGS, OPEN_PANEL, LOCK_SCREEN, OPEN_APP, OPEN_NOTIFICATIONS, OPEN_QUICK_SETTINGS, TOGGLE_FLASHLIGHT, OPEN_RECENTS, TAKE_SCREENSHOT }
 
 data class GestureAction(val kind: GestureKind, val arg: String? = null) {
     fun encode(): String = if (kind == GestureKind.OPEN_APP && arg != null) "OPEN_APP:$arg" else kind.name
@@ -39,6 +51,7 @@ data class LauncherSettings(
     val showLabels: Boolean = true,
     val showSearchBar: Boolean = true,
     val showHomeClock: Boolean = true,
+    val lockLayout: Boolean = false,     // kunci tata letak Home (cegah seret/hapus tak sengaja)
     val iconSpacingDp: Int = 4,
     val marginStartDp: Int = 8,
     val marginEndDp: Int = 8,
@@ -70,6 +83,9 @@ data class LauncherSettings(
     val autoSync: Boolean = false,       // unggah perubahan otomatis saat aplikasi dibuka (setelah login)
     val agendaRangeWeek: Boolean = false,
     val agendaCount: Int = 5,
+    // Pencarian
+    val smartSearch: Boolean = true,     // jawaban cepat: kalkulator dan konversi satuan
+    val searchEngine: SearchEngine = SearchEngine.SYSTEM,
 )
 
 private inline fun <reified E : Enum<E>> enumOf(m: Map<String, String>, k: String, def: E): E =
@@ -114,6 +130,9 @@ object SettingsCodec {
         put("autoSync", s.autoSync.toString())
         put("agendaRangeWeek", s.agendaRangeWeek.toString())
         put("agendaCount", s.agendaCount.toString())
+        put("lockLayout", s.lockLayout.toString())
+        put("smartSearch", s.smartSearch.toString())
+        put("searchEngine", s.searchEngine.name)
     }
 
     fun fromMap(m: Map<String, String>): LauncherSettings {
@@ -161,6 +180,9 @@ object SettingsCodec {
             autoSync = bool("autoSync", d.autoSync),
             agendaRangeWeek = bool("agendaRangeWeek", d.agendaRangeWeek),
             agendaCount = int("agendaCount", d.agendaCount, 1, 10),
+            lockLayout = bool("lockLayout", d.lockLayout),
+            smartSearch = bool("smartSearch", d.smartSearch),
+            searchEngine = enumOf(m, "searchEngine", d.searchEngine),
         )
     }
 }

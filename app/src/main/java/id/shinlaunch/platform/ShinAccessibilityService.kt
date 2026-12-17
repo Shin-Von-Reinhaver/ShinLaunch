@@ -40,6 +40,9 @@ class ShinAccessibilityService : AccessibilityService() {
 
         fun openNotifications(): Boolean = instance?.performGlobalAction(GLOBAL_ACTION_NOTIFICATIONS) ?: false
         fun openQuickSettings(): Boolean = instance?.performGlobalAction(GLOBAL_ACTION_QUICK_SETTINGS) ?: false
+        fun openRecents(): Boolean = instance?.performGlobalAction(GLOBAL_ACTION_RECENTS) ?: false
+        fun takeScreenshot(): Boolean =
+            Build.VERSION.SDK_INT >= 28 && (instance?.performGlobalAction(GLOBAL_ACTION_TAKE_SCREENSHOT) ?: false)
         fun lockScreen(): Boolean =
             Build.VERSION.SDK_INT >= 28 && (instance?.performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN) ?: false)
     }

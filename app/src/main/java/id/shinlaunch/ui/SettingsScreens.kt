@@ -61,6 +61,7 @@ fun SettingsHost(vm: LauncherViewModel, host: HostActions) {
         SettingsScreen.THEME -> "Tema"
         SettingsScreen.GESTURES -> "Gestur"
         SettingsScreen.DRAWER -> "App drawer"
+        SettingsScreen.SEARCH -> "Pencarian"
         SettingsScreen.PANEL -> "Panel"
         SettingsScreen.ANIMATION -> "Animasi"
         SettingsScreen.PERMISSIONS -> "Izin dan akses"
@@ -93,6 +94,7 @@ fun SettingsHost(vm: LauncherViewModel, host: HostActions) {
                 SettingsScreen.THEME -> ThemeSettings(vm)
                 SettingsScreen.GESTURES -> GestureSettings(vm)
                 SettingsScreen.DRAWER -> DrawerSettings(vm)
+                SettingsScreen.SEARCH -> SearchSettings(vm)
                 SettingsScreen.PANEL -> PanelSettings(vm)
                 SettingsScreen.ANIMATION -> AnimationSettings(vm)
                 SettingsScreen.PERMISSIONS -> PermissionSettings(vm, host)
@@ -110,7 +112,10 @@ private fun SettingsTheme(vm: LauncherViewModel, content: @Composable () -> Unit
     val st by vm.settings.collectAsStateWithLifecycle()
     val base = MaterialTheme.colorScheme
     val scheme = if (!st.dynamicColor && base.background.luminance() < 0.2f)
-        base.copy(background = Color(0xFF121212), surface = Color.Black, surfaceVariant = Color(0xFF1E1E1E))
+        base.copy(
+            background = Color(0xFF121212), surface = Color.Black, surfaceVariant = Color(0xFF1E1E1E),
+            primary = androidx.compose.ui.graphics.lerp(base.primary, Color.White, 0.40f),   // judul/aksen terbaca di latar gelap
+        )
     else base
     MaterialTheme(colorScheme = scheme, typography = MaterialTheme.typography, shapes = MaterialTheme.shapes, content = content)
 }
@@ -248,6 +253,7 @@ private fun RootSettings(vm: LauncherViewModel) {
         RootItem("Tema", "Terang/gelap, warna aksen, transparansi, preset", Icons.Default.Palette, SettingsScreen.THEME, Color(0xFFFFA8C5), "tema warna gelap terang aksen preset sudut kartu"),
         RootItem("Gestur", "Geser atas/bawah/kiri, ketuk dua kali", Icons.Default.Gesture, SettingsScreen.GESTURES, Color(0xFF8FD16B), "gestur geser ketuk dua kali kunci layar"),
         RootItem("App drawer", "Pengurutan, kolom, aplikasi tersembunyi", Icons.Default.Apps, SettingsScreen.DRAWER, Color(0xFFF2C35B), "drawer aplikasi urut kolom sembunyi"),
+        RootItem("Pencarian", "Jawaban cepat (kalkulator, konversi), mesin pencari web", Icons.Default.Search, SettingsScreen.SEARCH, Color(0xFF6BE0A8), "pencarian cari kalkulator konversi satuan mesin web google duckduckgo bing brave"),
         RootItem("Panel", "Urutan dan visibilitas kartu, agenda", Icons.Default.Dashboard, SettingsScreen.PANEL, Color(0xFF7DA7FF), "panel kartu agenda feed tugas cuaca"),
         RootItem("Animasi", "Kecepatan dan Reduce Motion", Icons.Default.Speed, SettingsScreen.ANIMATION, Color(0xFFFFB86B), "animasi kecepatan gerak reduce motion"),
         RootItem("Izin dan akses", "Badge, panel notifikasi, kalender, kontak", Icons.Default.Security, SettingsScreen.PERMISSIONS, Color(0xFFFF8A8A), "izin akses notifikasi badge kalender kontak aksesibilitas"),
@@ -283,6 +289,8 @@ private fun RootSettings(vm: LauncherViewModel) {
 @Composable
 private fun GridSettings(vm: LauncherViewModel) {
     val s by vm.settings.collectAsStateWithLifecycle()
+    Header("Tata letak")
+    SwitchRow("Kunci tata letak Home", s.lockLayout, "Cegah ikon, folder, dan widget terseret atau terhapus tanpa sengaja.") { v -> vm.updateSettings { it.copy(lockLayout = v) } }
     Header("Grid Home")
     SliderRow("Baris", s.rows.toFloat(), 3f..8f) { v -> vm.updateSettings { it.copy(rows = v.roundToInt()) } }
     SliderRow("Kolom", s.cols.toFloat(), 3f..7f) { v -> vm.updateSettings { it.copy(cols = v.roundToInt()) } }
@@ -346,7 +354,8 @@ private fun GestureSettings(vm: LauncherViewModel) {
     val kinds = listOf(
         "Tidak ada" to GestureKind.NONE, "Pencarian" to GestureKind.OPEN_SEARCH, "App drawer" to GestureKind.OPEN_DRAWER,
         "Pengaturan" to GestureKind.OPEN_SETTINGS, "Panel" to GestureKind.OPEN_PANEL, "Kunci layar" to GestureKind.LOCK_SCREEN,
-        "Panel notifikasi" to GestureKind.OPEN_NOTIFICATIONS, "Pengaturan cepat" to GestureKind.OPEN_QUICK_SETTINGS, "Buka aplikasi" to GestureKind.OPEN_APP,
+        "Panel notifikasi" to GestureKind.OPEN_NOTIFICATIONS, "Pengaturan cepat" to GestureKind.OPEN_QUICK_SETTINGS, "Aplikasi terbaru" to GestureKind.OPEN_RECENTS,
+        "Tangkapan layar" to GestureKind.TAKE_SCREENSHOT, "Senter" to GestureKind.TOGGLE_FLASHLIGHT, "Buka aplikasi" to GestureKind.OPEN_APP,
     )
     val slots = listOf(
         GestureSlot.SWIPE_UP to "Geser ke atas", GestureSlot.SWIPE_DOWN to "Geser ke bawah",
@@ -391,6 +400,21 @@ private fun GestureSettings(vm: LauncherViewModel) {
             confirmButton = { TextButton({ pickAppFor = null }) { Text("Batal") } },
         )
     }
+}
+
+@Composable
+private fun SearchSettings(vm: LauncherViewModel) {
+    val s by vm.settings.collectAsStateWithLifecycle()
+    Header("Jawaban cepat")
+    SwitchRow("Kalkulator dan konversi satuan", s.smartSearch, "Ketik 12*3+4, 20% * 150, atau 5 km to mi; jawabannya muncul di atas hasil dan bisa disalin dengan sekali ketuk. Dihitung di perangkat.") { v ->
+        vm.updateSettings { it.copy(smartSearch = v) }
+    }
+    Header("Pencarian web")
+    ChoiceRow("Mesin pencari", SearchEngine.values().map { it.label to it }, s.searchEngine) { v -> vm.updateSettings { it.copy(searchEngine = v) } }
+    Text(
+        "Kueri hanya dikirim ke mesin ini saat Anda mengetuk baris \"Cari di web\". \"Bawaan sistem\" memakai aplikasi pencarian bawaan perangkat.",
+        Modifier.padding(horizontal = 28.dp, vertical = 8.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }
 
 @Composable

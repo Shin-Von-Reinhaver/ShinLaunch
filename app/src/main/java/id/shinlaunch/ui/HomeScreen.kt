@@ -176,7 +176,9 @@ fun HomeScreen(vm: LauncherViewModel, host: HostActions, drawer: DrawerControlle
             ItemType.WIDGET -> "Widget"
         }
         if (item.type == ItemType.APP && appsByKey[item.component] == null) return
-        val startDrag: (Offset) -> Unit = { rootPos -> drag = DragState(item, rootPos, 0f) }
+        val startDrag: (Offset) -> Unit = { rootPos ->
+            if (settings.lockLayout) vm.emit("Tata letak dikunci. Buka kunci di Pengaturan > Grid") else drag = DragState(item, rootPos, 0f)
+        }
         val moveDrag: (Offset) -> Unit = { delta -> drag = drag?.let { it.copy(pointer = it.pointer + delta, moved = it.moved + delta.getDistance()) } }
         val endDrag: () -> Unit = {
             val d = drag
@@ -187,7 +189,7 @@ fun HomeScreen(vm: LauncherViewModel, host: HostActions, drawer: DrawerControlle
         if (item.type == ItemType.WIDGET) {
             HomeWidgetCell(
                 item = item, host = host, hidden = drag?.item?.id == item.id,
-                onMenu = { menuItem = item },
+                onMenu = { if (settings.lockLayout) vm.emit("Tata letak dikunci") else menuItem = item },
                 onDragStart = startDrag, onDrag = moveDrag, onDragEnd = endDrag, onDragCancel = cancelDrag,
             )
             return
@@ -206,7 +208,7 @@ fun HomeScreen(vm: LauncherViewModel, host: HostActions, drawer: DrawerControlle
             onClick = {
                 if (item.type == ItemType.APP) item.component?.let { vm.launch(it) } else openFolderId = item.id
             },
-            onMenu = { menuItem = item },
+            onMenu = { if (settings.lockLayout) vm.emit("Tata letak dikunci") else menuItem = item },
             onDragStart = startDrag, onDrag = moveDrag, onDragEnd = endDrag, onDragCancel = cancelDrag,
         )
     }
@@ -235,7 +237,7 @@ fun HomeScreen(vm: LauncherViewModel, host: HostActions, drawer: DrawerControlle
                         })
                     },
                     onDoubleTap = { vm.performGesture(GestureSlot.DOUBLE_TAP) },
-                    onBackgroundLongPress = { backgroundMenu = true },
+                    onBackgroundLongPress = { if (settings.lockLayout) vm.emit("Tata letak dikunci. Buka kunci di Pengaturan > Grid") else backgroundMenu = true },
                 ) { item -> Cell(item, inDock = false) }
             }
         }

@@ -23,6 +23,13 @@ ui/        Compose: HomeScreen (pager + drag-drop), DrawerScreen, SearchScreen, 
 LauncherViewModel  satu state holder; MainActivity  izin, widget, file picker
 ```
 
+## Versi 0.5.0: fitur baru
+- **Jawaban cepat di pencarian**: kalkulator (`12*3+4`, `20% * 150`, `2^10`, `sqrt(16)`, kurung, `pi`) dan konversi satuan (`5 km to mi`, `100 c ke f`, `1 gb to mb`, panjang/massa/volume/kecepatan/data/waktu/suhu). Dihitung di perangkat; ketuk hasil untuk menyalin. Nomor telepon berawalan 0 tidak dianggap hitungan. Bisa dimatikan di Pengaturan > Pencarian.
+- **Mesin pencari web** dapat dipilih: bawaan sistem, Google, DuckDuckGo, Bing, Brave, Ecosia (kueri hanya dikirim saat baris "Cari di web" diketuk).
+- **Tiga gestur baru**: aplikasi terbaru, tangkapan layar (Android 9+), dan senter (tanpa izin Kamera). Dua yang pertama memakai layanan Aksesibilitas minimal yang sama.
+- **Kunci tata letak Home**: mencegah ikon, folder, dan widget terseret atau terhapus tanpa sengaja (Pengaturan > Grid).
+- Judul dan aksen layar pengaturan dicerahkan pada mode gelap agar terbaca (hasil screenshot emulator menunjukkan biru tua terlalu redup).
+
 ## Versi 0.4.0: pengaturan bergaya REX
 Layar pengaturan memakai kartu bulat per baris (latar abu gelap dan kartu hitam pada mode gelap tanpa warna dinamis), switch Material 3 bercentang, tombol kembali bulat, judul beraksen, chip ikon berwarna per kategori, dan kolom pencarian di halaman utama. Ditambah 7 preset tema (Nord, Dracula, AMOLED Hitam, Samudra, Sakura, Matcha, Lavender) dan 4 warna aksen. APK debug terbaru terbit otomatis di halaman Releases (`debug-latest`) setiap push ke `main`. Belum diverifikasi di perangkat; hanya build dan tes lewat CI.
 
