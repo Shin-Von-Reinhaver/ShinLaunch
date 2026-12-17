@@ -12,6 +12,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.BatteryFull
+import androidx.compose.material.icons.filled.Calculate
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.NewReleases
 import androidx.compose.material.icons.filled.PushPin
@@ -86,6 +88,8 @@ fun PanelScreen(vm: LauncherViewModel, host: HostActions) {
                     CardId.INSTALLED_APPS -> PinnedAppsCard(vm, vm.settings.collectAsStateWithLifecycle().value.panelApps)
                     CardId.NEW_ACTIVITY -> NewActivityCard(vm, now)
                     CardId.WIDGETS -> WidgetsCard(vm, host)
+                    CardId.DEVICE -> DeviceCard(vm)
+                    CardId.CALCULATOR -> CalculatorCard(vm)
                 }
             }
             if (cardIds.isEmpty()) {
@@ -163,6 +167,8 @@ private fun cardIcon(id: CardId): ImageVector = when (id) {
     CardId.INSTALLED_APPS -> Icons.Default.PushPin
     CardId.NEW_ACTIVITY -> Icons.Default.NewReleases
     CardId.WIDGETS -> Icons.Default.Widgets
+    CardId.DEVICE -> Icons.Default.BatteryFull
+    CardId.CALCULATOR -> Icons.Default.Calculate
 }
 
 /** Bingkai kartu: ikon berwarna + judul + menu tiga titik (pindahkan, sembunyikan, pengaturan, aksi tambahan). */
@@ -485,6 +491,89 @@ private fun WidgetItem(vm: LauncherViewModel, host: HostActions, w: WidgetEntry)
                 update = { v -> (v as? AppWidgetHostView)?.updateAppWidgetSize(Bundle(), 120, w.heightDp, 600, w.heightDp) },
                 modifier = Modifier.fillMaxWidth().height(w.heightDp.dp),
             )
+        }
+    }
+}
+
+
+// ---------- Kartu Perangkat dan Kalkulator ----------
+
+private class BatteryState(val percent: Int, val charging: Boolean, val tempC: Float)
+
+private fun readBattery(i: android.content.Intent?): BatteryState {
+    val level = i?.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1) ?: -1
+    val scale = i?.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, 100) ?: 100
+    val status = i?.getIntExtra(android.os.BatteryManager.EXTRA_STATUS, -1) ?: -1
+    val temp = (i?.getIntExtra(android.os.BatteryManager.EXTRA_TEMPERATURE, 0) ?: 0) / 10f
+    val pct = if (level >= 0 && scale > 0) level * 100 / scale else -1
+    val charging = status == android.os.BatteryManager.BATTERY_STATUS_CHARGING || status == android.os.BatteryManager.BATTERY_STATUS_FULL
+    return BatteryState(pct, charging, temp)
+}
+
+@Composable
+private fun StatLine(label: String, value: String, fraction: Float) {
+    Column(Modifier.fillMaxWidth().padding(top = 10.dp)) {
+        Row {
+            Text(label, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
+            Text(value, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        LinearProgressIndicator(
+            progress = { fraction.coerceIn(0f, 1f) },
+            modifier = Modifier.fillMaxWidth().padding(top = 4.dp).height(6.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(3.dp)),
+        )
+    }
+}
+
+@Composable
+private fun DeviceCard(vm: LauncherViewModel) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    var battery by remember { mutableStateOf(readBattery(null)) }
+    DisposableEffect(Unit) {
+        val receiver = object : android.content.BroadcastReceiver() {
+            override fun onReceive(c: android.content.Context?, i: android.content.Intent?) { battery = readBattery(i) }
+        }
+        val sticky = ctx.registerReceiver(receiver, android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED))
+        battery = readBattery(sticky)
+        onDispose { ctx.unregisterReceiver(receiver) }
+    }
+    val storage = remember { android.os.StatFs(android.os.Environment.getDataDirectory().path).let { it.totalBytes to it.availableBytes } }
+    val ram = remember {
+        val mi = android.app.ActivityManager.MemoryInfo()
+        (ctx.getSystemService(android.content.Context.ACTIVITY_SERVICE) as android.app.ActivityManager).getMemoryInfo(mi)
+        mi.totalMem to mi.availMem
+    }
+    CardFrame("Perangkat", CardId.DEVICE, vm) {
+        val batteryText = if (battery.percent >= 0) {
+            "${battery.percent}%" + (if (battery.charging) " \u2022 mengisi daya" else "") + "  \u2022  " + String.format(java.util.Locale.US, "%.1f", battery.tempC) + "\u00B0C"
+        } else "Tidak diketahui"
+        StatLine("Baterai", batteryText, if (battery.percent >= 0) battery.percent / 100f else 0f)
+        val used = storage.first - storage.second
+        StatLine("Penyimpanan", "${DeviceFormat.bytes(used)} terpakai dari ${DeviceFormat.bytes(storage.first)}", if (storage.first > 0) used.toFloat() / storage.first else 0f)
+        StatLine("RAM", "${DeviceFormat.bytes(ram.second)} tersedia dari ${DeviceFormat.bytes(ram.first)}", if (ram.first > 0) (ram.first - ram.second).toFloat() / ram.first else 0f)
+    }
+}
+
+@Composable
+private fun CalculatorCard(vm: LauncherViewModel) {
+    var text by remember { mutableStateOf("") }
+    val result = remember(text) { QuickAnswer.evaluate(text) }
+    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+    CardFrame("Kalkulator", CardId.CALCULATOR, vm) {
+        OutlinedTextField(
+            text, { text = it.take(80) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+            placeholder = { Text("12*3+4  atau  5 km to mi") },
+        )
+        if (result != null) {
+            Text(
+                result.answer, style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(top = 8.dp).clickable(onClickLabel = "Salin hasil") {
+                    clipboard.setText(androidx.compose.ui.text.AnnotatedString(result.answer))
+                    vm.emit("Disalin: ${result.answer}")
+                },
+            )
+            Text("Ketuk hasil untuk menyalin", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        } else if (text.isNotBlank()) {
+            Text("Belum bisa dihitung", Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

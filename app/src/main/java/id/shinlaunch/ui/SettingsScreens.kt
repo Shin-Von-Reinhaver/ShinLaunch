@@ -440,6 +440,7 @@ private fun PanelSettings(vm: LauncherViewModel) {
     val titles = mapOf(
         CardId.GREETING to "Sapaan", CardId.CALENDAR to "Agenda", CardId.TASKS to "Tugas", CardId.SCREEN_TIME to "Waktu layar",
         CardId.FREQUENT_APPS to "Sering digunakan", CardId.INSTALLED_APPS to "Aplikasi pilihan", CardId.NEW_ACTIVITY to "Aktivitas baru", CardId.WIDGETS to "Widget",
+        CardId.DEVICE to "Perangkat", CardId.CALCULATOR to "Kalkulator",
     )
     Header("Profil lokal")
     OutlinedTextField(

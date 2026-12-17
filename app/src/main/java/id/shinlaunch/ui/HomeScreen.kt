@@ -2,7 +2,12 @@ package id.shinlaunch.ui
 
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.PointerInputScope
+import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
+import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -23,6 +28,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Wallpaper
@@ -309,8 +315,13 @@ fun HomeScreen(vm: LauncherViewModel, host: HostActions, drawer: DrawerControlle
     // ---- Dialog ----
     menuItem?.let { item ->
         val label = if (item.type == ItemType.APP) appsByKey[item.component]?.label.orEmpty() else item.label.orEmpty()
+        val pkg = if (item.type == ItemType.APP) appsByKey[item.component]?.packageName else null
+        val shortcuts = produceState(emptyList<id.shinlaunch.platform.AppShortcut>(), pkg) {
+            value = if (pkg == null) emptyList() else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { vm.appRepo.shortcutsFor(pkg) }
+        }.value
         ItemMenuDialog(
             item = item, label = label,
+            shortcuts = shortcuts, onShortcut = { sc -> vm.appRepo.startShortcut(sc); menuItem = null },
             onDismiss = { menuItem = null },
             onRemove = { vm.removeItem(item.id); menuItem = null },
             onInfo = { item.component?.let { vm.appRepo.openAppInfo(it) }; menuItem = null },
@@ -395,7 +406,8 @@ private fun HomePage(
     Box(
         Modifier.fillMaxSize()
             .observeHomeSwipes(thresholdPx, slopPx, drawer, isBlocked = { curDragging() }) { d -> if (d != SwipeDir.LEFT || curLast) curSwipe(d) }
-            .pointerInput(Unit) { detectTapGestures(onDoubleTap = { curDouble() }, onLongPress = { curLong() }) },
+            .pointerInput(Unit) { detectTapGestures(onDoubleTap = { curDouble() }) }
+            .pointerInput(Unit) { detectStationaryLongPress { curLong() } },
     ) {
         BoxWithConstraints(Modifier.fillMaxSize().padding(pad)) {
             val cellW = maxWidth / settings.cols
@@ -510,13 +522,14 @@ private fun ItemMenuDialog(
     item: HomeItem, label: String,
     onDismiss: () -> Unit, onRemove: () -> Unit, onInfo: () -> Unit, onUninstall: () -> Unit,
     onOpenFolder: () -> Unit, onDissolve: () -> Unit, onResize: () -> Unit,
+    shortcuts: List<id.shinlaunch.platform.AppShortcut> = emptyList(), onShortcut: (id.shinlaunch.platform.AppShortcut) -> Unit = {},
 ) {
     val actions = when (item.type) {
         ItemType.WIDGET -> listOf(
             ActionItem("Ubah ukuran widget", Icons.Default.Widgets, onClick = onResize),
             ActionItem("Hapus widget", Icons.Default.Delete, destructive = true, onClick = onRemove),
         )
-        ItemType.APP -> listOf(
+        ItemType.APP -> shortcuts.map { sc -> ActionItem(sc.label, Icons.Default.PlayArrow) { onShortcut(sc) } } + listOf(
             ActionItem("Info aplikasi", Icons.Default.Info, onClick = onInfo),
             ActionItem("Hapus dari Home", Icons.Default.Close, onClick = onRemove),
             ActionItem("Copot pemasangan", Icons.Default.Delete, destructive = true, onClick = onUninstall),
@@ -689,5 +702,28 @@ private fun HomeClock(modifier: Modifier, onOpenClock: () -> Unit, onOpenCalenda
             style = LocalTextStyle.current.copy(shadow = shadow),
             modifier = Modifier.clickable(onClickLabel = "Buka kalender") { onOpenCalendar() },
         )
+    }
+}
+
+
+/**
+ * Tekan-lama pada latar yang batal bila jari bergeser melewati touch slop, jari diangkat, atau ada jari kedua.
+ * (detectTapGestures tidak memeriksa slop, sehingga swipe pelan ke atas ikut memunculkan menu latar.)
+ */
+private suspend fun PointerInputScope.detectStationaryLongPress(onLongPress: () -> Unit) {
+    awaitEachGesture {
+        val down = awaitFirstDown()
+        val slop = viewConfiguration.touchSlop
+        var cancelled = false
+        withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+            while (true) {
+                val event = awaitPointerEvent()
+                val c = event.changes.firstOrNull { it.id == down.id }
+                if (c == null || c.changedToUpIgnoreConsumed() || c.isConsumed || event.changes.size > 1 ||
+                    (c.position - down.position).getDistance() > slop
+                ) { cancelled = true; break }
+            }
+        }
+        if (!cancelled) onLongPress()
     }
 }
