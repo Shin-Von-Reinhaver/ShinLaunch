@@ -19,7 +19,7 @@ import kotlinx.coroutines.launch
 
 enum class Overlay { NONE, DRAWER, SEARCH }
 
-enum class SettingsScreen { ROOT, PROFILE, GRID, THEME, GESTURES, DRAWER, PANEL, ANIMATION, PERMISSIONS, BACKUP, ABOUT }
+enum class SettingsScreen { ROOT, PROFILE, GRID, THEME, GESTURES, DRAWER, SEARCH, PANEL, ANIMATION, PERMISSIONS, BACKUP, ABOUT }
 
 sealed interface UiEvent {
     data object GoHome : UiEvent
@@ -533,6 +533,9 @@ class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
             GestureKind.LOCK_SCREEN -> if (!LockController.lockOrRequest(app)) emit("Aktifkan admin perangkat untuk mengunci layar")
             GestureKind.OPEN_NOTIFICATIONS -> globalAction { ShinAccessibilityService.openNotifications() }
             GestureKind.OPEN_QUICK_SETTINGS -> globalAction { ShinAccessibilityService.openQuickSettings() }
+            GestureKind.OPEN_RECENTS -> globalAction { ShinAccessibilityService.openRecents() }
+            GestureKind.TAKE_SCREENSHOT -> globalAction { ShinAccessibilityService.takeScreenshot() }
+            GestureKind.TOGGLE_FLASHLIGHT -> if (!Flashlight.toggle(app)) emit("Senter tidak tersedia di perangkat ini")
             GestureKind.OPEN_APP -> a.arg?.let { if (!appRepo.launch(it)) emit("Aplikasi tidak dapat dibuka") }
         }
     }

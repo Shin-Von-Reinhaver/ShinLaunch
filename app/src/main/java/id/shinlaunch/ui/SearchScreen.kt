@@ -9,6 +9,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Calculate
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Search
@@ -25,11 +26,15 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import id.shinlaunch.LauncherViewModel
+import id.shinlaunch.domain.QuickAnswer
 
 @Composable
 fun SearchScreen(vm: LauncherViewModel, host: HostActions) {
     val query by vm.searchQuery.collectAsStateWithLifecycle()
     val results by vm.results.collectAsStateWithLifecycle()
+    val st by vm.settings.collectAsStateWithLifecycle()
+    val quick = remember(query, st.smartSearch) { if (st.smartSearch) QuickAnswer.evaluate(query) else null }
+    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
     val style = LocalShin.current
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
@@ -59,6 +64,14 @@ fun SearchScreen(vm: LauncherViewModel, host: HostActions) {
                 )
             } else {
                 LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    if (quick != null) item {
+                        Section("Jawaban cepat") {
+                            ResultRow(quick.answer, "${quick.expression}  \u2022  ketuk untuk menyalin", icon = Icons.Default.Calculate) {
+                                clipboard.setText(androidx.compose.ui.text.AnnotatedString(quick.answer))
+                                vm.emit("Disalin: ${quick.answer}")
+                            }
+                        }
+                    }
                     if (results.apps.isNotEmpty()) item {
                         Section("Aplikasi") {
                             results.apps.forEach { a ->
@@ -98,13 +111,16 @@ fun SearchScreen(vm: LauncherViewModel, host: HostActions) {
                                     host.startIntent(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); vm.closeOverlay()
                                 }
                             }
-                            ResultRow("Cari \"$query\" di web", "Kueri baru dikirim saat Anda mengetuk ini, lewat mesin pencari pilihan Anda", icon = Icons.Default.Search) {
-                                host.startIntent(Intent(Intent.ACTION_WEB_SEARCH).putExtra(SearchManager.QUERY, query).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                            ResultRow("Cari \"$query\" di web", "Kueri baru dikirim ke ${st.searchEngine.label} saat Anda mengetuk ini", icon = Icons.Default.Search) {
+                                val engineUrl = st.searchEngine.urlFor(query)
+                                val intent = if (engineUrl != null) Intent(Intent.ACTION_VIEW, Uri.parse(engineUrl))
+                                else Intent(Intent.ACTION_WEB_SEARCH).putExtra(SearchManager.QUERY, query)
+                                host.startIntent(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                                 vm.closeOverlay()
                             }
                         }
                     }
-                    if (results.isEmpty) item {
+                    if (results.isEmpty && quick == null) item {
                         Text("Tidak ada hasil di perangkat untuk \"$query\".", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
