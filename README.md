@@ -4,7 +4,7 @@ Launcher Android independen (Kotlin + Jetpack Compose) dengan identitas visual s
 dock, folder, app drawer, pencarian global, panel produktivitas (swipe kiri→kanan dari Home pertama), dan kustomisasi mendalam.
 ShinLaunch **tidak berafiliasi** dengan Microsoft maupun Nova Launcher; tidak ada logo, nama, ikon, atau aset mereka yang dipakai.
 
-> **Status: v0.3.0. Dibangun dan diuji di GitHub Actions (lihat tab Actions dan "Pengujian"); belum pernah dijalankan di perangkat nyata.**
+> **Status: v0.6.0. Dibangun dan diuji di GitHub Actions (lihat tab Actions dan "Pengujian"); belum pernah dijalankan di perangkat nyata.**
 > APK debug hasil build CI tersedia sebagai artifact `shinlaunch-debug` pada setiap run.
 
 ## Menjalankan
@@ -13,7 +13,7 @@ ShinLaunch **tidak berafiliasi** dengan Microsoft maupun Nova Launcher; tidak ad
 3. Tekan tombol Home → pilih **ShinLaunch** → *Selalu*. Atau: Pengaturan Android > Aplikasi > Aplikasi default > Aplikasi Home.
 
 ## Arsitektur
-```
+```text
 domain/    Logika murni tanpa Android: LayoutOps (grid/folder/dock/widget berspan), BadgeMath, WidgetSuggest, GridMath, PanelCards, TaskOps, SettingsCodec,
            BackupCodec, AgendaMath (zona waktu/DST), SearchLogic, TimeFormat, antarmuka Account/Sync
 data/      DataStore (pengaturan), file JSON atomik (layout, tugas, widget)
@@ -21,7 +21,7 @@ platform/  AppRepository (LauncherApps), UsageRepository, CalendarRepository, Co
            NotificationBadgeService (badge), ShinAccessibilityService (panel notifikasi/kunci layar)
 ui/        Compose: HomeScreen (pager + drag-drop), DrawerScreen, SearchScreen, PanelScreen (kartu), SettingsScreens
 LauncherViewModel  satu state holder; MainActivity  izin, widget, file picker
-```
+```bash
 
 ## Versi 0.6.0: perbaikan bug dan fitur baru
 - **Perbaikan bug**: menekan lama latar Home kini batal bila jari bergeser melewati touch slop. Sebelumnya `detectTapGestures` tidak memeriksa slop, sehingga swipe pelan ke atas ikut memunculkan menu latar ("Pengaturan ShinLaunch, Tambah widget...") di atas drawer (terlihat di screenshot emulator).
