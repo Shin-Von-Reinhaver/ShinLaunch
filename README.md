@@ -4,7 +4,7 @@ Launcher Android independen (Kotlin + Jetpack Compose) dengan identitas visual s
 dock, folder, app drawer, pencarian global, panel produktivitas (swipe kiri→kanan dari Home pertama), dan kustomisasi mendalam.
 ShinLaunch **tidak berafiliasi** dengan Microsoft maupun Nova Launcher; tidak ada logo, nama, ikon, atau aset mereka yang dipakai.
 
-> **Status: v0.6.0. Dibangun dan diuji di GitHub Actions (lihat tab Actions dan "Pengujian"); belum pernah dijalankan di perangkat nyata.**
+> **Status: v0.6.1. Dibangun dan diuji di GitHub Actions (lihat tab Actions dan "Pengujian"); belum pernah dijalankan di perangkat nyata.**
 > APK debug hasil build CI tersedia sebagai artifact `shinlaunch-debug` pada setiap run.
 
 ## Menjalankan
@@ -22,6 +22,10 @@ platform/  AppRepository (LauncherApps), UsageRepository, CalendarRepository, Co
 ui/        Compose: HomeScreen (pager + drag-drop), DrawerScreen, SearchScreen, PanelScreen (kartu), SettingsScreens
 LauncherViewModel  satu state holder; MainActivity  izin, widget, file picker
 ```bash
+
+## Versi 0.6.1: ubah nama aplikasi
+- **Ubah nama aplikasi**: tekan lama aplikasi (drawer atau Home) lalu "Ubah nama". Nama kustom tampil di drawer, Home, folder dan pencarian; nama asli di sistem tidak berubah dan bisa dikembalikan ("Nama asli" atau kosongkan). Tersimpan di pengaturan sehingga ikut backup/restore; data rusak dilewati tanpa crash.
+- Status verifikasi: logika (`AppLabels`) diuji dengan tes unit; tampilan dialog belum diverifikasi di emulator maupun perangkat fisik.
 
 ## Versi 0.6.0: perbaikan bug dan fitur baru
 - **Perbaikan bug**: menekan lama latar Home kini batal bila jari bergeser melewati touch slop. Sebelumnya `detectTapGestures` tidak memeriksa slop, sehingga swipe pelan ke atas ikut memunculkan menu latar ("Pengaturan ShinLaunch, Tambah widget...") di atas drawer (terlihat di screenshot emulator).

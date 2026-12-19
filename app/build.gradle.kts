@@ -26,8 +26,8 @@ android {
         applicationId = "id.shinlaunch"
         minSdk = 26
         targetSdk = 34
-        versionCode = 4
-        versionName = "0.6.0"
+        versionCode = 5
+        versionName = "0.6.1"
         buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"${secret("GOOGLE_WEB_CLIENT_ID")}\"")
     }
 
