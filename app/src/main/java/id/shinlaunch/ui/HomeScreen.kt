@@ -24,6 +24,7 @@ import android.os.Bundle
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.FolderOpen
@@ -94,6 +95,7 @@ fun HomeScreen(vm: LauncherViewModel, host: HostActions, drawer: DrawerControlle
 
     var drag by remember { mutableStateOf<DragState?>(null) }
     var menuItem by remember { mutableStateOf<HomeItem?>(null) }
+    var renameItem by remember { mutableStateOf<HomeItem?>(null) }
     var openFolderId by remember { mutableStateOf<String?>(null) }
     var backgroundMenu by remember { mutableStateOf(false) }
     var resizeItem by remember { mutableStateOf<HomeItem?>(null) }
@@ -329,6 +331,16 @@ fun HomeScreen(vm: LauncherViewModel, host: HostActions, drawer: DrawerControlle
             onOpenFolder = { openFolderId = item.id; menuItem = null },
             onDissolve = { vm.dissolveFolder(item.id); menuItem = null },
             onResize = { resizeItem = item; menuItem = null },
+            onRename = { renameItem = item; menuItem = null },
+        )
+    }
+
+    renameItem?.let { item ->
+        val comp = item.component.orEmpty()
+        RenameAppDialog(
+            currentLabel = appsByKey[comp]?.label.orEmpty(), originalLabel = vm.originalLabel(comp).ifEmpty { appsByKey[comp]?.label.orEmpty() },
+            onSave = { vm.renameApp(comp, it); renameItem = null },
+            onDismiss = { renameItem = null },
         )
     }
 
@@ -521,7 +533,7 @@ private fun PageDots(count: Int, selected: Int, height: Dp) {
 private fun ItemMenuDialog(
     item: HomeItem, label: String,
     onDismiss: () -> Unit, onRemove: () -> Unit, onInfo: () -> Unit, onUninstall: () -> Unit,
-    onOpenFolder: () -> Unit, onDissolve: () -> Unit, onResize: () -> Unit,
+    onOpenFolder: () -> Unit, onDissolve: () -> Unit, onResize: () -> Unit, onRename: () -> Unit = {},
     shortcuts: List<id.shinlaunch.platform.AppShortcut> = emptyList(), onShortcut: (id.shinlaunch.platform.AppShortcut) -> Unit = {},
 ) {
     val actions = when (item.type) {
@@ -530,6 +542,7 @@ private fun ItemMenuDialog(
             ActionItem("Hapus widget", Icons.Default.Delete, destructive = true, onClick = onRemove),
         )
         ItemType.APP -> shortcuts.map { sc -> ActionItem(sc.label, Icons.Default.PlayArrow) { onShortcut(sc) } } + listOf(
+            ActionItem("Ubah nama", Icons.Default.Edit, onClick = onRename),
             ActionItem("Info aplikasi", Icons.Default.Info, onClick = onInfo),
             ActionItem("Hapus dari Home", Icons.Default.Close, onClick = onRemove),
             ActionItem("Copot pemasangan", Icons.Default.Delete, destructive = true, onClick = onUninstall),

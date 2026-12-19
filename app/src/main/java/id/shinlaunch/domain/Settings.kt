@@ -66,6 +66,7 @@ data class LauncherSettings(
     val drawerSort: DrawerSort = DrawerSort.NAME,
     val drawerCols: Int = 4,
     val hiddenApps: Set<String> = emptySet(),
+    val appLabels: Map<String, String> = emptyMap(),   // nama aplikasi buatan pengguna: kunci komponen -> nama
     val panelApps: List<String> = emptyList(),   // aplikasi pilihan untuk kartu Aplikasi Terpasang
     // Gestur & animasi
     val gestures: Map<GestureSlot, GestureAction> = mapOf(
@@ -120,6 +121,7 @@ object SettingsCodec {
         put("drawerSort", s.drawerSort.name)
         put("drawerCols", s.drawerCols.toString())
         put("hiddenApps", s.hiddenApps.joinToString(","))
+        put("appLabels", AppLabels.encode(s.appLabels))
         put("panelApps", s.panelApps.joinToString(","))
         for (slot in GestureSlot.values()) put("gesture_${slot.name}", (s.gestures[slot] ?: GestureAction(GestureKind.NONE)).encode())
         put("animationSpeed", s.animationSpeed.toString())
@@ -170,6 +172,7 @@ object SettingsCodec {
             drawerSort = enumOf(m, "drawerSort", d.drawerSort),
             drawerCols = int("drawerCols", d.drawerCols, 3, 6),
             hiddenApps = m["hiddenApps"].orEmpty().split(",").filter { it.isNotBlank() }.toSet(),
+            appLabels = AppLabels.decode(m["appLabels"]),
             panelApps = m["panelApps"].orEmpty().split(",").filter { it.isNotBlank() }.distinct(),
             gestures = gestures,
             animationSpeed = flt("animationSpeed", d.animationSpeed, 0.5f, 2f),
@@ -218,5 +221,45 @@ object ThemePresets {
             themeMode = d.themeMode, dynamicColor = d.dynamicColor, accentColor = d.accentColor,
             cardOpacity = d.cardOpacity, cornerRadiusDp = d.cornerRadiusDp, customTextColor = d.customTextColor,
         )
+    }
+}
+
+/**
+ * Nama aplikasi buatan pengguna ("Ubah nama"). Hanya mengubah tampilan di ShinLaunch; nama asli di sistem tidak berubah.
+ * Disimpan sebagai pasangan komponen=nama yang di-URL-encode agar aman untuk karakter apa pun, dan toleran terhadap data rusak.
+ */
+object AppLabels {
+    const val MAX_LENGTH = 40
+
+    /** Bersihkan masukan pengguna: buang karakter kontrol, rapikan spasi, batasi panjang. Kosong berarti "pakai nama asli". */
+    fun sanitize(raw: String): String? {
+        val cleaned = raw.filter { !it.isISOControl() }.trim().replace(Regex("\\s+"), " ").take(MAX_LENGTH).trim()
+        return cleaned.ifEmpty { null }
+    }
+
+    /** Pasang atau hapus nama kustom. Nama yang sama dengan nama asli atau kosong menghapus entri. */
+    fun with(labels: Map<String, String>, component: String, raw: String, original: String): Map<String, String> {
+        val clean = sanitize(raw)
+        return if (clean == null || clean == original) labels - component else labels + (component to clean)
+    }
+
+    fun labelFor(labels: Map<String, String>, component: String, original: String): String = labels[component] ?: original
+
+    fun encode(labels: Map<String, String>): String = labels.entries.joinToString(",") { (k, v) ->
+        java.net.URLEncoder.encode(k, "UTF-8") + "=" + java.net.URLEncoder.encode(v, "UTF-8")
+    }
+
+    fun decode(raw: String?): Map<String, String> {
+        if (raw.isNullOrBlank()) return emptyMap()
+        val out = LinkedHashMap<String, String>()
+        for (part in raw.split(",")) {
+            val i = part.indexOf('=')
+            if (i <= 0) continue
+            val key = runCatching { java.net.URLDecoder.decode(part.substring(0, i), "UTF-8") }.getOrNull() ?: continue
+            val value = runCatching { java.net.URLDecoder.decode(part.substring(i + 1), "UTF-8") }.getOrNull() ?: continue
+            val clean = sanitize(value) ?: continue
+            if (key.isNotBlank()) out[key] = clean
+        }
+        return out
     }
 }

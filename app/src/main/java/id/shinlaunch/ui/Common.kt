@@ -191,3 +191,36 @@ fun ActionDialog(title: String, actions: List<ActionItem>, onDismiss: () -> Unit
         }
     }
 }
+
+
+/**
+ * Dialog "Ubah nama" aplikasi. Hanya mengubah tampilan di ShinLaunch. Kosong atau tombol "Nama asli" mengembalikan nama dari sistem.
+ */
+@Composable
+fun RenameAppDialog(currentLabel: String, originalLabel: String, onSave: (String) -> Unit, onDismiss: () -> Unit) {
+    var text by remember(currentLabel) { mutableStateOf(currentLabel) }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { androidx.compose.material3.Text("Ubah nama aplikasi") },
+        text = {
+            androidx.compose.foundation.layout.Column {
+                androidx.compose.material3.OutlinedTextField(
+                    value = text, onValueChange = { text = it.take(id.shinlaunch.domain.AppLabels.MAX_LENGTH) }, singleLine = true,
+                    label = { androidx.compose.material3.Text("Nama") }, modifier = Modifier.fillMaxWidth(),
+                )
+                androidx.compose.material3.Text(
+                    "Nama asli: $originalLabel. Hanya berubah di ShinLaunch.",
+                    style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+            }
+        },
+        confirmButton = { androidx.compose.material3.TextButton({ onSave(text) }) { androidx.compose.material3.Text("Simpan") } },
+        dismissButton = {
+            androidx.compose.foundation.layout.Row {
+                androidx.compose.material3.TextButton({ onSave("") }) { androidx.compose.material3.Text("Nama asli") }
+                androidx.compose.material3.TextButton(onDismiss) { androidx.compose.material3.Text("Batal") }
+            }
+        },
+    )
+}

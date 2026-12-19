@@ -98,6 +98,8 @@ class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
     val layout: StateFlow<HomeLayout> = _layout
     private val _tasks = MutableStateFlow<List<TaskItem>>(emptyList())
     val tasks: StateFlow<List<TaskItem>> = _tasks
+    /** Daftar aplikasi dari sistem dengan nama asli; [_apps] adalah daftar yang sama dengan nama buatan pengguna terpasang. */
+    private var rawApps: List<AppInfo> = emptyList()
     private val _apps = MutableStateFlow<List<AppInfo>>(emptyList())
     val apps: StateFlow<List<AppInfo>> = _apps
     private val _widgets = MutableStateFlow<List<WidgetEntry>>(emptyList())
@@ -146,6 +148,10 @@ class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
     val pendingRestore: StateFlow<BackupFile?> = _pendingRestore
 
     init {
+        // nama aplikasi buatan pengguna: pasang ulang pada daftar aplikasi setiap kali berubah
+        viewModelScope.launch {
+            settings.map { it.appLabels }.distinctUntilChanged().collect { _apps.value = relabel(rawApps, it) }
+        }
         viewModelScope.launch {
             _layout.value = stores.layout.read()
             _tasks.value = stores.tasks.read()
@@ -174,7 +180,8 @@ class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
 
     suspend fun refreshApps() {
         val list = appRepo.loadApps()
-        _apps.value = list
+        rawApps = list
+        _apps.value = relabel(list, settings.value.appLabels)
         val keys = list.map { it.component }.toSet()
         var l = _layout.value
         // Aplikasi yang sudah dihapus dari perangkat dibuang dari Home dan folder.
@@ -301,6 +308,17 @@ class LauncherViewModel(private val app: Application) : AndroidViewModel(app) {
     fun setCards(c: List<CardConfig>) { touchLocal(); viewModelScope.launch { stores.settings.setCards(c) } }
     fun moveCard(id: CardId, delta: Int) = setCards(PanelCards.move(cards.value, id, delta))
     fun setCardVisible(id: CardId, v: Boolean) = setCards(PanelCards.setVisible(cards.value, id, v))
+
+    private fun relabel(list: List<AppInfo>, labels: Map<String, String>): List<AppInfo> =
+        if (labels.isEmpty()) list else list.map { a -> labels[a.component]?.let { a.copy(label = it) } ?: a }
+
+    /** Nama asli aplikasi dari sistem (tanpa nama kustom). */
+    fun originalLabel(component: String): String = rawApps.firstOrNull { it.component == component }?.label.orEmpty()
+
+    /** Ubah nama tampilan aplikasi; kosong atau sama dengan nama asli mengembalikan nama asli. */
+    fun renameApp(component: String, raw: String) = updateSettings {
+        it.copy(appLabels = AppLabels.with(it.appLabels, component, raw, originalLabel(component)))
+    }
 
     fun hideApp(component: String, hidden: Boolean) = updateSettings {
         it.copy(hiddenApps = if (hidden) it.hiddenApps + component else it.hiddenApps - component)

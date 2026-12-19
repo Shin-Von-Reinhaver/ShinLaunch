@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.PlayArrow
@@ -82,6 +83,7 @@ fun DrawerScreen(vm: LauncherViewModel, host: HostActions, sheet: SheetControl) 
     var query by rememberSaveable { mutableStateOf("") }
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var menuApp by remember { mutableStateOf<AppInfo?>(null) }
+    var renameApp by remember { mutableStateOf<AppInfo?>(null) }
 
     LaunchedEffect(Unit) { vm.refreshUsage() }
 
@@ -224,6 +226,14 @@ fun DrawerScreen(vm: LauncherViewModel, host: HostActions, sheet: SheetControl) 
         }
     }
 
+    renameApp?.let { a ->
+        RenameAppDialog(
+            currentLabel = a.label, originalLabel = vm.originalLabel(a.component).ifEmpty { a.label },
+            onSave = { vm.renameApp(a.component, it); renameApp = null },
+            onDismiss = { renameApp = null },
+        )
+    }
+
     menuApp?.let { a ->
         val shortcuts = androidx.compose.runtime.produceState(emptyList<id.shinlaunch.platform.AppShortcut>(), a.packageName) {
             value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { vm.appRepo.shortcutsFor(a.packageName) }
@@ -232,6 +242,7 @@ fun DrawerScreen(vm: LauncherViewModel, host: HostActions, sheet: SheetControl) 
             a.label,
             shortcuts.map { sc -> ActionItem(sc.label, Icons.Default.PlayArrow) { vm.appRepo.startShortcut(sc); menuApp = null } } + listOf(
                 ActionItem("Tambah ke Home", Icons.Default.Home) { vm.addToHome(a.component); vm.emit("${a.label} ditambahkan ke Home"); menuApp = null },
+                ActionItem("Ubah nama", Icons.Default.Edit) { renameApp = a; menuApp = null },
                 ActionItem("Sembunyikan dari drawer", Icons.Default.VisibilityOff) { vm.hideApp(a.component, true); menuApp = null },
                 ActionItem("Info aplikasi", Icons.Default.Info) { vm.appRepo.openAppInfo(a.component); menuApp = null },
                 ActionItem("Copot pemasangan", Icons.Default.Delete, destructive = true) { vm.appRepo.requestUninstall(a.packageName); menuApp = null },
