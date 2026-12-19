@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="id.shinlaunch.domain.DeviceFormatTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-19T06:09:39" hostname="runnervmee2he" time="0.073">
+  <properties/>
+  <testcase name="smallValuesStayInBytes" classname="id.shinlaunch.domain.DeviceFormatTest" time="0.003"/>
+  <testcase name="largerValuesUseOneDecimalWithIndonesianComma" classname="id.shinlaunch.domain.DeviceFormatTest" time="0.069"/>
+  <testcase name="panelCardsIncludeNewCardsAndOldSavedOrderGainsThem" classname="id.shinlaunch.domain.DeviceFormatTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

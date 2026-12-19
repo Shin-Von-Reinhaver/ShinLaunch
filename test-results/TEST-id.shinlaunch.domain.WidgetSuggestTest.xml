@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="id.shinlaunch.domain.WidgetSuggestTest" tests="1" skipped="0" failures="0" errors="0" timestamp="2026-12-19T06:09:40" hostname="runnervmee2he" time="0.0">
+  <properties/>
+  <testcase name="detectsWeatherWidgets" classname="id.shinlaunch.domain.WidgetSuggestTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
