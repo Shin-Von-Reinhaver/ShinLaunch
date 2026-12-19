@@ -256,7 +256,7 @@ private fun CalendarCard(vm: LauncherViewModel, host: HostActions, settings: Lau
                     }
                 }
             }
-            if (vm.calendarRepo.hasPermission()) TextButton({ host.startIntent(vm.calendarRepo.openCalendarIntent()) }) { Text("Buka Kalender") }
+            if (vm.calendarRepo.hasPermission()) TextButton({ host.startIntent(vm.calendarRepo.openCalendarIntent()) }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 0.dp)) { Text("Buka Kalender") }
         }
     }
 }
@@ -295,7 +295,7 @@ private fun TasksCard(vm: LauncherViewModel) {
                 IconButton({ vm.deleteTask(t.id) }) { Icon(Icons.Default.Delete, "Hapus tugas ${t.title}") }
             }
         }
-        if (sorted.size > 6) TextButton({ expanded = !expanded }) { Text(if (expanded) "Tampilkan lebih sedikit" else "Lihat semua (${sorted.size})") }
+        if (sorted.size > 6) TextButton({ expanded = !expanded }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 0.dp)) { Text(if (expanded) "Tampilkan lebih sedikit" else "Lihat semua (${sorted.size})") }
     }
     editing?.let { t ->
         var text by remember(t.id) { mutableStateOf(t.title) }
@@ -378,7 +378,7 @@ private fun PinnedAppsCard(vm: LauncherViewModel, pinned: List<String>) {
     CardFrame("Aplikasi pilihan", CardId.INSTALLED_APPS, vm, extra = listOf("Pilih aplikasi" to { picking = true })) {
         if (chosen.isEmpty()) {
             Text("Belum ada aplikasi dipilih.")
-            TextButton({ picking = true }) { Text("Pilih aplikasi") }
+            TextButton({ picking = true }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 0.dp)) { Text("Pilih aplikasi") }
         } else AppRow(vm, chosen)
     }
     if (picking) {
