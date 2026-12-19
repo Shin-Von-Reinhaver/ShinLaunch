@@ -1,0 +1,15 @@
+screen 1080x2340
+installed
+Success
+01 focus: topResumedActivity=ActivityRecord{da8bb9e u0 id.shinlaunch/.MainActivity t173}
+dialog akses tampil: yes
+03 setelah swipe atas | drawer tampil: yes | focus: topResumedActivity=ActivityRecord{da8bb9e u0 id.shinlaunch/.MainActivity t173}
+04 scroll drawer | drawer tampil: yes
+06 setelah swipe turun | drawer masih tampil: no | focus: topResumedActivity=ActivityRecord{da8bb9e u0 id.shinlaunch/.MainActivity t173}
+07 setelah BACK | drawer masih tampil: no | focus: topResumedActivity=ActivityRecord{beccf18 u0 id.shinlaunch/.MainActivity t177}
+08 setelah HOME | drawer masih tampil: no | focus: topResumedActivity=ActivityRecord{beccf18 u0 id.shinlaunch/.MainActivity t177}
+menu latar tampil: yes
+rename: menu app tampil 'Ubah nama': yes
+rename: dialog tampil: yes
+rename: nama baru tampil di Home: yes
+selesai

@@ -1,0 +1,18 @@
+12-19 06:20:33.251  2408  2408 I ImeTracker: id.shinlaunch:103e1aa0: onShown
+12-19 06:20:40.018  6630  6630 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-19 06:20:40.031  6630  6630 I AndroidRuntime: Using default boot image
+12-19 06:20:40.033  6630  6630 I AndroidRuntime: Leaving lock profiling enabled
+12-19 06:20:41.442  6630  6630 D AndroidRuntime: Shutting down VM
+12-19 06:20:42.339   521  2095 D CoreBackPreview: Window{2edd33f u0 id.shinlaunch/id.shinlaunch.MainActivity}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@aae77e0, mPriority=0, mIsAnimationCallback=false}
+12-19 06:20:42.339   521  2095 D CoreBackPreview: Window{2edd33f u0 id.shinlaunch/id.shinlaunch.MainActivity}: Setting back callback null
+12-19 06:20:42.351   521  2095 W InputManager-JNI: Input channel object '2edd33f id.shinlaunch/id.shinlaunch.MainActivity (client)' was disposed without first being removed with the input manager!
+12-19 06:20:42.376  2408  2408 I ImeTracker: id.shinlaunch:4ac8cdf: onRequestHide at ORIGIN_CLIENT_HIDE_SOFT_INPUT reason HIDE_SOFT_INPUT
+12-19 06:20:42.377  2408  2408 I ImeTracker: id.shinlaunch:4ac8cdf: onFailed at PHASE_CLIENT_VIEW_SERVED
+12-19 06:20:42.394   521  2095 I ImeTracker: id.shinlaunch:e6be12fd: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-19 06:20:42.666   521  2085 I ImeTracker: id.shinlaunch:e6be12fd: onFailed at PHASE_WM_HAS_IME_INSETS_CONTROL_TARGET
+12-19 06:20:42.721  1540  1540 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x0(NULL) imeOptions=0x0 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=-1 initialSelEnd=-1 initialCapsMode=0x0 hintText=null label=null packageName=id.shinlaunch fieldId=0 fieldName=null extras=null}, false)
+12-19 06:20:43.970  2408  2408 E FrameTracker: force finish cuj, time out: J<IME_INSETS_ANIMATION::0@0@id.shinlaunch>
+12-19 06:20:44.410  6658  6658 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-19 06:20:44.414  6658  6658 I AndroidRuntime: Using default boot image
+12-19 06:20:44.414  6658  6658 I AndroidRuntime: Leaving lock profiling enabled
+12-19 06:20:45.576  6658  6658 D AndroidRuntime: Shutting down VM
