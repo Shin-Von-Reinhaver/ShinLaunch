@@ -99,6 +99,30 @@ tap_text "Tema"; sleep 2; shot 18_theme
 adb shell input keyevent KEYCODE_BACK; sleep 1.5
 tap_text "Izin dan akses"; sleep 2; shot 19_permissions
 
+# --- ubah nama aplikasi (Home): tekan lama > Ubah nama > ketik > Simpan ---
+longpress_text() { dumpui && python3 - "$1" <<'PYX'
+import sys,re,subprocess,xml.etree.ElementTree as ET
+t=sys.argv[1].lower()
+for n in ET.parse('/tmp/ui.xml').iter('node'):
+    if t == (n.get('text','')+n.get('content-desc','')).lower().strip():
+        m=re.match(r'\[(\d+),(\d+)\]\[(\d+),(\d+)\]',n.get('bounds'))
+        x=(int(m[1])+int(m[3]))//2; y=(int(m[2])+int(m[4]))//2
+        subprocess.run(['adb','shell','input','swipe',str(x),str(y),str(x),str(y),'900']); print('longpress',t,x,y); break
+else: print('NOT FOUND',t)
+PYX
+}
+adb shell input keyevent KEYCODE_HOME; sleep 2
+longpress_text "Maps"; sleep 1.5
+log "rename: menu app tampil 'Ubah nama': $(has_text 'Ubah nama')"; shot 20_app_menu
+tap_text "Ubah nama"; sleep 1.5
+log "rename: dialog tampil: $(has_text 'Ubah nama aplikasi')"; shot 21_rename_dialog
+adb shell input keyevent KEYCODE_MOVE_END
+adb shell input keyevent 67 67 67 67 67 67 67 67 67 67 67 67
+adb shell input text PetaKu; sleep 1
+shot 22_rename_typed
+tap_text "Simpan"; sleep 2
+log "rename: nama baru tampil di Home: $(has_text 'PetaKu')"; shot 23_home_renamed
+
 # --- crash / error log ---
 adb logcat -d -t 800 > "$OUT/logcat_full.txt" 2>&1
 grep -E "FATAL EXCEPTION|AndroidRuntime|id.shinlaunch" "$OUT/logcat_full.txt" | grep -vE "AppsFilter|ActivityManager|WindowManager|chatty|uiautomator" | tail -80 > "$OUT/logcat_app.txt"
